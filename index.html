@@ -774,6 +774,11 @@ body.cmdmode .tchip.t4,body.cmdmode .tchip.t5{background:rgba(60,245,160,.14);co
 button,a,select,label,[data-act]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:not(:disabled):active,[data-act]:not(:disabled):active{transform:scale(.97);filter:brightness(1.15);transition:none}
 button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
+/* "Install Snow Route" card */
+.install{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:10px 12px 14px;padding:14px 16px;border-radius:14px;background:#1C7ED6;color:#fff}
+.install>div{flex:1 1 220px}.install>div>b{display:block;font-size:16px}.install li b{display:inline}.install small{opacity:.9}
+.install ol{margin:6px 0 0;padding-left:20px;line-height:1.5}.install .linkbtn{color:#fff;opacity:.85}
+.install .btn.primary{background:#fff;color:#1C7ED6;border-color:#fff}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
@@ -1056,6 +1061,21 @@ function pinHTML(){
   h+='<input class="inp" id="cpin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"><button class="btn primary big" data-act="crewpin">'+(first?'Set PIN':'Sign in')+'</button>';
   h+='<button class="linkbtn" data-act="pinback">Not '+esc(me)+'? Pick a different name</button><p class="note" style="margin:0">Forgot it? Your manager can reset it in Settings.</p></div>';
   return h;
+}
+/* ---------- "Install Snow Route": phones won't let a site install itself, so this gets it down to a tap or two ----------
+   Android/Chrome: our button opens the phone's own Install prompt. iPhone: Apple has no install button for sites, so a
+   short guide points at Share → Add to Home Screen. Never shown once it's on the home screen; "Not now" hides it 7 days. */
+var inst={ev:null};
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();inst.ev=e;render()});
+window.addEventListener('appinstalled',function(){inst.ev=null;inst.done=true;render()});
+function installed(){try{return inst.done||window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true}catch(e){return false}}
+function isIOS(){var u=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)}
+function installHTML(){
+  if(installed()||Date.now()-(+lsGet('snow.installNo',0)||0)<7*864e5)return '';
+  var share='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  if(inst.ev)return '<div class="install"><div><b>Put Snow Route on your home screen</b><small>Opens like an app, full screen, one tap.</small></div><button class="btn primary" data-act="install">Install Snow Route</button><button class="linkbtn" data-act="install-no">Not now</button></div>';
+  if(isIOS())return '<div class="install ios"><div><b>Put Snow Route on your home screen</b><ol><li>Tap the <b>Share</b> button '+share+' at the bottom of Safari'+(/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)?' (or the ⋯ menu here)':'')+'.</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div><button class="linkbtn" data-act="install-no">Not now</button></div>';
+  return '';
 }
 function pickHTML(){
   var h='<div class="who"><div class="brand">'+icon()+'<h1 style="font-size:22px;text-transform:uppercase;font-weight:800">Snow Route</h1></div>';
@@ -1668,6 +1688,7 @@ function render(){
   else if(ui.mode==='mgr-login')h=loginHTML();
   else if(ui.mode==='mgr')h=mgrHTML();
   else{var s=ui.view==='detail'&&ui.sel?siteById(ui.sel):null;if(ui.view==='detail'&&!s){ui.view='list';ui.sel=null}h=s?crewSiteHTML(s):crewListHTML()}
+  if(ui.mode!=='mgr'||window.innerWidth<1100)h=installHTML()+h;
   app.className='app'+(editing()&&mgr.editing?' editing':'')+(ui.mode==='mgr'?' mgrmode':'')+(ui.mode==='mgr'&&isDesk()&&!mgr.zone&&ui.tab==='live'?' wide':'')+(ui.sheet?' sheeton':'');
   app.innerHTML=h;
   var cmdFx=!!document.querySelector('.cmd'),cmdOn=cmdFx||cmdDark();document.body.classList.toggle('cmdmode',cmdOn);snowFx(cmdFx);if(cmdFx){cmdTick();cmdCount()}
@@ -1808,6 +1829,8 @@ app.addEventListener('click',function(e){
   else if(a==='shiftsave'){fixDo({kind:'shift-edit',id:bid,clockIn:tval('fsi-'+bid),clockOut:tval('fso-'+bid)})}
   else if(a==='shiftdel'){if(ui.confirm!=='fsd:'+bid){ui.confirm='fsd:'+bid;render();return}fixDo({kind:'shift-delete',id:bid},'Shift deleted. Logged as a fix.')}
   else if(a==='shiftmove'){var to=(document.getElementById('fmv-'+bid)||{}).value;if(!to){toast('Pick who it really was.');return}fixDo({kind:'shift-move',id:bid,to:to},'Shift moved to '+to+'. Logged as a fix.')}
+  else if(a==='install'){var ev=inst.ev;inst.ev=null;if(ev){ev.prompt();(ev.userChoice||Promise.resolve({})).then(function(c){if(c&&c.outcome==='accepted')inst.done=true;render()})}}
+  else if(a==='install-no'){lsSet('snow.installNo',Date.now());render()}
   else if(a==='pinset'){ui.pinFor=v;render();var pi=document.getElementById('setpin');if(pi)pi.focus()}
   else if(a==='pincancel'){ui.pinFor=null;render()}
   else if(a==='pinsave'){var np=(document.getElementById('setpin')||{}).value||'';if(!/^\d{4,6}$/.test(np)){toast('PINs are 4 to 6 numbers.');return}ui.pinFor=null;opt(function(d){d.crew.forEach(function(c){if(c.name===v)c.hasPin=true})},function(){return mgrCall('mgrSetCrewPin',v,np)},v+'’s PIN is saved.')}
