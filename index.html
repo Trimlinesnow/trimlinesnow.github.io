@@ -1517,13 +1517,7 @@ function routesHTML(d){
     if(open&&!T)h+='<div class="rfoot" style="flex-wrap:wrap"><span class="note" style="margin:0;width:100%">Start a route for '+esc(g)+':</span>'+d.types.map(function(t){return '<button class="btn sm" data-act="rstart" data-v="'+esc(g)+'" data-t="'+esc(t)+'">'+esc(tshort(t))+'</button>'}).join('')+'</div>';
     h+='</div>';
   });
-  // sites that are on no route at all
-  var off=d.sites.filter(function(x){return !onAny[x.id]}),oo=ui.rcrew==='';
-  if(off.length||oo){
-    h+='<div class="rc'+(oo?' open':'')+'"><button class="rchead" data-act="rcrew" data-v="" data-t="" aria-expanded="'+oo+'"><span class="rcn"><b>Sites not on any route</b></span><span class="cnt">'+off.length+'</span><span class="chev">›</span></button>';
-    if(oo)h+='<p class="note" style="padding:6px 12px 0;margin:0">Tap sites, then <b>Move to…</b> to put them on a route.</p><div class="rlist">'+off.map(function(x){var sel=ui.rsel&&ui.rsel[x.id];return '<div class="rr'+(sel?' sel':'')+'"><button class="rtx" data-act="rsel" data-id="'+x.id+'"><span class="rnm"><b>'+esc(x.name)+'</b><small>'+esc(shortAddr(x.address))+'</small></span><span class="ck" aria-hidden="true"></span></button></div>'}).join('')+'</div>';
-    h+='</div>';
-  }
+  // (no "Sites not on any route" list: every site is on a route; a new site goes on one from its own page)
   if(!d.crew.length)h+='<div class="empty">Add crew names under <b>More → Settings</b>, then build routes here.</div>';
   return h+'</div>';
 }
