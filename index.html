@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Snow Route</title>
+<html><head><meta charset="utf-8"><title>Trimline Snow Ops</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#141C24">
 <link rel="manifest" href="manifest.json">
@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Snow Route">
+<meta name="apple-mobile-web-app-title" content="Snow Ops">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>window.SNOW_API="https://script.google.com/macros/s/AKfycby5VV5ginbWwLdaM4om5lWtzv9GN2K9s_DcwLZvnBc_YELxUVlGDNZAVfuocTX4dyWO5A/exec";</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&amp;family=Overpass+Mono:wght@500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
@@ -782,7 +782,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
-var WANT_VER='2026-12-04.2'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-04.3'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1062,7 +1062,7 @@ function pinHTML(){
   h+='<button class="linkbtn" data-act="pinback">Not '+esc(me)+'? Pick a different name</button><p class="note" style="margin:0">Forgot it? Your manager can reset it in Settings.</p></div>';
   return h;
 }
-/* ---------- "Install Snow Route": phones won't let a site install itself, so this gets it down to a tap or two ----------
+/* ---------- "Install Snow Ops": phones won't let a site install itself, so this gets it down to a tap or two ----------
    Android/Chrome: our button opens the phone's own Install prompt. iPhone: Apple has no install button for sites, so a
    short guide points at Share → Add to Home Screen. Never shown once it's on the home screen; "Not now" hides it 7 days. */
 var inst={ev:null};
@@ -1073,12 +1073,12 @@ function isIOS(){var u=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(u)
 function installHTML(){
   if(installed()||Date.now()-(+lsGet('snow.installNo',0)||0)<7*864e5)return '';
   var share='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  if(inst.ev)return '<div class="install"><div><b>Put Snow Route on your home screen</b><small>Opens like an app, full screen, one tap.</small></div><button class="btn primary" data-act="install">Install Snow Route</button><button class="linkbtn" data-act="install-no">Not now</button></div>';
-  if(isIOS())return '<div class="install ios"><div><b>Put Snow Route on your home screen</b><ol><li>Tap the <b>Share</b> button '+share+' at the bottom of Safari'+(/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)?' (or the ⋯ menu here)':'')+'.</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div><button class="linkbtn" data-act="install-no">Not now</button></div>';
+  if(inst.ev)return '<div class="install"><div><b>Put Snow Ops on your home screen</b><small>Opens like an app, full screen, one tap.</small></div><button class="btn primary" data-act="install">Install Snow Ops</button><button class="linkbtn" data-act="install-no">Not now</button></div>';
+  if(isIOS())return '<div class="install ios"><div><b>Put Snow Ops on your home screen</b><ol><li>Tap the <b>Share</b> button '+share+' at the bottom of Safari'+(/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)?' (or the ⋯ menu here)':'')+'.</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div><button class="linkbtn" data-act="install-no">Not now</button></div>';
   return '';
 }
 function pickHTML(){
-  var h='<div class="who"><div class="brand">'+icon()+'<h1 style="font-size:22px;text-transform:uppercase;font-weight:800">Snow Route</h1></div>';
+  var h='<div class="who"><div class="brand">'+icon()+'<h1 style="font-size:22px;text-transform:uppercase;font-weight:800">Trimline Snow Ops</h1></div>';
   if(!data.loaded)return h+'<p class="note">Loading…</p></div>';
   if(data.err&&!data.crew.length)h+='<div class="queue"><b>Could not reach the server.</b> '+esc(data.err)+'</div><button class="btn primary" data-act="reboot">Try again</button>';
   var mg=data.managers||[];
@@ -1203,7 +1203,7 @@ function mgrHTML(){
   var d=mgr.d;
   var who=mgr.me?esc(mgr.me.name)+(isOwner()&&mgr.me.name!=='Owner'?' · owner':''):'Manager';
   var zsel=isOwner()&&d?'<select class="zonesel" id="zonesel" data-zonesel aria-label="Zone">'+['<option value="">All zones</option>'].concat(d.zones.map(function(z){return '<option value="'+esc(z)+'"'+(z===mgr.zone?' selected':'')+'>'+esc(z)+'</option>'})).join('')+'</select>':(mgr.me&&mgr.me.zone?'<span class="zonetag">'+esc(mgr.me.zone)+'</span>':'');
-  var h='<header class="top"><div class="brand">'+icon()+'<div><h1>Snow Route</h1><div class="sum">'+who+(mgr.stale?' · updating…':'')+'</div></div></div>'+zsel+'<button class="btn sm ghost themebtn" data-act="theme" aria-label="'+(cmdDark()?'Switch to light screen':'Switch to dark screen')+'" title="'+(cmdDark()?'Light screen':'Dark screen')+'">'+(cmdDark()?'☀':'☾')+'</button><button class="btn sm ghost" data-act="mgr-out">Sign out</button></header>';
+  var h='<header class="top"><div class="brand">'+icon()+'<div><h1>Trimline Snow Ops</h1><div class="sum">'+who+(mgr.stale?' · updating…':'')+'</div></div></div>'+zsel+'<button class="btn sm ghost themebtn" data-act="theme" aria-label="'+(cmdDark()?'Switch to light screen':'Switch to dark screen')+'" title="'+(cmdDark()?'Light screen':'Dark screen')+'">'+(cmdDark()?'☀':'☾')+'</button><button class="btn sm ghost" data-act="mgr-out">Sign out</button></header>';
   var inMore=ui.tab==='more'||ui.tab==='log'||ui.tab==='sites'||ui.tab==='crew';
   var t=function(k,l,on){return '<button role="tab" data-act="tab" data-v="'+k+'" aria-selected="'+on+'">'+l+'</button>'};
   h+='<nav class="tabs mtabs" role="tablist">'+t('live',isDesk()&&!mgr.zone?'Overview':'Now',ui.tab==='live')+t('routes','Routes',ui.tab==='routes')+(isDesk()?t('log','Log',ui.tab==='log')+t('sites','Sites',ui.tab==='sites')+t('crew','Settings',ui.tab==='crew'):t('more','More',inMore))+'</nav>';

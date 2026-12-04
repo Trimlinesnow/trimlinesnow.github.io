@@ -1,6 +1,6 @@
 {
- "name": "Snow Route",
- "short_name": "Snow Route",
+ "name": "Trimline Snow Ops",
+ "short_name": "Snow Ops",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
