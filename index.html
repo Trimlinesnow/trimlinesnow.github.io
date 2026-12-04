@@ -786,6 +786,11 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .vanpick{display:flex;flex-wrap:wrap;gap:8px}
 .vanp{min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #868E96;background:#fff;font:inherit;font-weight:600;color:#212529}
 .vanp.on{background:#2B8A3E;border-color:#2B8A3E;color:#fff}
+/* every stop done: short choice page */
+.alldone{margin-top:16px;padding:26px 18px 18px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.alldone .adbig{width:72px;height:72px;margin:0 auto 4px;border-radius:50%;background:#2B8A3E;color:#fff;font-size:40px;line-height:72px;font-weight:800}
+.alldone h2{margin:0;font-size:26px}.alldone .note{margin:0 0 6px}
+.alldone .linkbtn{align-self:center;margin-top:2px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
@@ -824,7 +829,7 @@ var EQUIP=[
   {k:'Pickup – plow only',does:['Plowed lot'],on:['Plowed lot']},
   {k:'Pickup – plow + salter',does:['Plowed lot','Salted lot'],on:['Plowed lot']},
   {k:'Salt truck',does:['Salted lot'],on:['Salted lot']},
-  {k:'Walkway van',does:['Shoveled walks','Salted walks'],on:['Shoveled walks','Salted walks']}];
+  {k:'Walkway van',does:['Shoveled walks','Salted walks'],on:[]}];   // walkways tick what they did (Dec 4 2026)
 function equipInfo(k){for(var i=0;i<EQUIP.length;i++)if(EQUIP[i].k===k)return EQUIP[i];return null}
 var ui={rtype:'',pickRoute:false,mode:'pick',sel:null,view:'list',tool:'s',mark:null,zoom:0,confirm:false,tab:'live',q:'',ending:false,again:false};
 var data={crew:[],crewZones:[],managers:[],zones:[],ver:-1};
@@ -878,8 +883,8 @@ function photoCard(s){
 
 /* ---------- crew: local shift + queue ---------- */
 function ck(k){return 'snow.'+k+'.'+me}
-function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet(ck('ver'),-1);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.vanWith=lsGet(ck('vanwith'),[]);applyRoute()}
-function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('vanwith'),crew.vanWith)}
+function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet(ck('ver'),-1);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('vanwith'),[]);applyRoute()}
+function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('round'),crew.round||0);lsSet(ck('vanwith'),crew.vanWith)}
 function myTypes(){var r=crew.routes||{};var t=(crew.types||[]).filter(function(x){return r[x]&&r[x].length});Object.keys(r).forEach(function(x){if(t.indexOf(x)<0&&r[x].length)t.push(x)});return t}
 function eff(){var r=crew.routes||{};if(crew.pick&&r[crew.pick]&&r[crew.pick].length)return crew.pick;if(crew.active&&r[crew.active]&&r[crew.active].length)return crew.active;return myTypes()[0]||''}
 function applyRoute(){crew.route=(crew.routes||{})[eff()]||[]}
@@ -959,7 +964,7 @@ function vanHTML(){if(!crew.people.length)return '';var w=crew.vanWith;
   return '<div class="vancard'+(w.length?'':' need')+'"><b>Who’s in the van today?</b><div class="vanpick">'+crew.people.map(function(n){var on=w.indexOf(n)>=0;return '<button class="vanp'+(on?' on':'')+'" data-act="vanp" data-v="'+esc(n)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'</div></div>'}
 function teamVis(){return crew.team&&crew.team.visits||[]}
 function openVisit(){return (crew.shift?crew.shift.visits:[]).filter(function(v){return !v.stop})[0]||teamVis().filter(function(v){return !v.stop})[0]}
-function visitsFor(id){var t=eff();return (crew.shift?crew.shift.visits:[]).concat(teamVis()).filter(function(v){return v.site===id&&(!v.route||v.route===t)})}
+function visitsFor(id){var t=eff(),r0=crew.round||0;return (crew.shift?crew.shift.visits:[]).concat(teamVis()).filter(function(v){return v.site===id&&(!v.route||v.route===t)&&(!v.stop||v.start>=r0)})}
 function siteById(id,list){list=list||crew.route;for(var i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null}
 var SKIPR=['Closed / not open yet','Cars or gate blocking','No snow to clear','Customer said skip','Equipment problem','Not safe','Other'];
 function allMine(){var r=crew.routes||{},a=[];Object.keys(r).forEach(function(k){a=a.concat(r[k])});return a}
@@ -1020,13 +1025,13 @@ function skipSite(id){
   push({type:'skip',id:v.id,shift:crew.shift.id,site:id,siteName:s.name,route:v.route||eff(),t:t,reason:why,note:note,gps:here()});
   ui.skip=null;ui.skipWhy='';
   var nx=nextStop();toast('Skipped '+s.name+(nx?'. Next: '+nx.name:'. That was the last stop.'));
-  if(nx){ui.sel=nx.id;ui.view='detail';ui.zoom=0;window.scrollTo(0,0)}else{ui.view='list';ui.sel=null}
+  if(nx){ui.sel=nx.id;ui.view='detail';ui.zoom=0;window.scrollTo(0,0)}else{ui.view='list';ui.sel=null;ui.allDone=true;window.scrollTo(0,0)}
   render();
 }
 function skipForm(s){
   return '<div class="work skipbox"><h3>Skip '+esc(s.name)+'?</h3><p class="note" style="margin:0">Pick why. The office sees it right away.</p><div class="skr">'+(showPlow()&&SKIPR.indexOf('Not plowed yet')<0?['Not plowed yet']:[]).concat(SKIPR).map(function(r){return '<button class="cbtn'+(ui.skipWhy===r?' on':'')+'" data-act="skipwhy" data-v="'+esc(r)+'">'+esc(r)+'</button>'}).join('')+'</div><input class="inp" id="sk-note" placeholder="'+(ui.skipWhy==='Other'?'Why are you skipping it? (needed)':'Anything else? (optional)')+'"><div class="row"><button class="btn ghost" data-act="skipcancel">Cancel</button><button class="btn danger" data-act="skipgo" data-id="'+s.id+'"'+(ui.skipWhy?'':' disabled')+'>Skip this site</button></div></div>';
 }
-function clockIn(quiet){gpsOn();var id=uid();crew.shift={id:id,clockIn:Date.now(),visits:[]};ui.ended=null;push({type:'in',id:id,'with':crew.people.length?crew.vanWith.slice():undefined});if(quiet)return;render();toast('Clocked in at '+clock(crew.shift.clockIn)+'. Drive safe.')}
+function clockIn(quiet){gpsOn();var id=uid();crew.round=0;crew.shift={id:id,clockIn:Date.now(),visits:[]};ui.ended=null;push({type:'in',id:id,'with':crew.people.length?crew.vanWith.slice():undefined});if(quiet)return;render();toast('Clocked in at '+clock(crew.shift.clockIn)+'. Drive safe.')}
 function startSite(id){
   var s=siteById(id);if(!s)return;
   if(needVan())return;
@@ -1042,6 +1047,14 @@ function startSite(id){
   var v={id:uid(),site:id,start:Date.now(),stop:0,svc:'',salt:'',note:'',route:eff(),why:why};crew.shift.visits.push(v);
   push({type:'start',id:v.id,shift:crew.shift.id,site:id,siteName:s.name,route:v.route,t:v.start,gps:here(),why:why});ui.again=false;render();
 }
+/** Every stop done: start the route over (a 2nd pass), or clock out and send it. */
+function allDoneHTML(){
+  var sh=crew.shift,n=crew.route.length;
+  return '<div class="card alldone"><div class="adbig" aria-hidden="true">✓</div><h2>Route done</h2><p class="note">All '+n+' stops · '+(crew.shop?'route time ':'on the clock ')+dur(Date.now()-sh.clockIn)+'</p>'
+    +'<button class="btn big stop" data-act="end">'+(crew.shop?'Finish route and send it':'Clock out and finish')+'</button>'
+    +'<button class="btn big ghost" data-act="roundagain">Start over from stop 1</button>'
+    +'<button class="linkbtn" data-act="seelist">See all stops</button></div>';
+}
 function stopSite(){
   var v=openVisit();if(!v)return;
   if(!crew.shift&&crew.shop)clockIn(true);   // finishing a teammate's stop starts this person's route too
@@ -1053,7 +1066,7 @@ function stopSite(){
   push({type:'stop',id:v.id,t:v.stop,svc:svc,salt:salt,note:note,gps:here()});
   var nx=nextStop(),s=siteById(v.site);
   toast('Done at '+(s?s.name:'site')+' · '+mins(v.stop-v.start)+(nx?'. Next: '+nx.name:'. That was the last stop.'));
-  if(nx){ui.sel=nx.id;ui.view='detail';ui.zoom=0;window.scrollTo(0,0)}else{ui.view='list';ui.sel=null}
+  if(nx){ui.sel=nx.id;ui.view='detail';ui.zoom=0;window.scrollTo(0,0)}else{ui.view='list';ui.sel=null;ui.allDone=true;window.scrollTo(0,0)}
   render();
 }
 function clockOut(){
@@ -1062,7 +1075,7 @@ function clockOut(){
   var ov=openVisit();if(ov){ov.stop=t;push({type:'stop',id:ov.id,t:t,svc:'',salt:'',note:'closed at clock-out'})}
   var sh=crew.shift;ui.ended={clockIn:sh.clockIn,clockOut:t,done:sh.visits.filter(function(v){return v.stop}).length,total:crew.route.length};
   push({type:'out',shift:sh.id,t:t,note:note});
-  crew.shift=null;gpsOff();saveCrew();ui.ending=false;ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
+  crew.shift=null;crew.round=0;ui.allDone=false;gpsOff();saveCrew();ui.ending=false;ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
 }
 
 /* ---------- crew screens ---------- */
@@ -1143,6 +1156,7 @@ function crewListHTML(){
     var done=sh.visits.filter(function(v){return v.stop}).length,ov=openVisit();
     h+='<div class="card confirm" style="margin-top:14px"><h3>'+(crew.shop?'Finish route and send it?':'Finish route and clock out?')+'</h3><div class="sumrow"><span>'+(crew.shop?'Route time':'On the clock')+'</span><b>'+dur(Date.now()-sh.clockIn)+'</b></div><div class="sumrow"><span>Sites done</span><b>'+done+' of '+crew.route.length+'</b></div>'+(ov?'<p class="queue">You are still working at '+esc((siteById(ov.site)||{}).name||'a site')+'. '+(crew.shop?'Finishing':'Clocking out')+' will stop it too.</p>':'')+'<label class="fieldlbl">Note for the office (optional)<textarea class="inp" id="o-note" placeholder="Anything they should know: damage, a site you skipped and why"></textarea></label><div class="row"><button class="btn ghost" data-act="cancel-end">Keep working</button><span style="flex:1"></span><button class="btn stop" data-act="clockout">'+(crew.shop?'Send route':'Clock out and send')+'</button></div></div>';
   }
+  if(ui.allDone&&sh&&!ui.ending&&!openVisit()&&!nextStop())return h+allDoneHTML();
   if(!crew.route.length&&crew.ver<0)h+='<div class="empty" style="margin-top:14px"><span class="spin"></span> Getting your route…</div>';
   else if(!crew.route.length)h+='<div class="empty" style="margin-top:14px">No stops on '+(eff()?'your '+esc(eff())+' route':'your route')+' yet. The office assigns them, and they show up here on their own.</div>';
   else{
@@ -1168,8 +1182,7 @@ function crewSiteHTML(s){
     if(eq&&eq.k==='Pickup – plow + salter'&&/salt/i.test(eff()))on=['Salted lot'];
     var wd=ui.wd&&ui.wd.id===ov.id?ui.wd:null;if(wd&&wd.svc)on=wd.svc;
     h+='<div class="checks">'+does.map(function(x){var k=SVC.indexOf(x);return '<label><input type="checkbox" data-svc value="'+x+'" id="svc'+k+'"'+(on.indexOf(x)>=0?' checked':'')+'>'+x+'</label>'}).join('')+'</div>';
-    if(does.some(function(x){return /salt/i.test(x)})){var su=(wd&&wd.su)||lsGet('snow.saltu',/walk/i.test(crew.equip||'')?'bags':'yards');
-      h+='<div class="fieldlbl">Salt used (optional)<div class="saltpick"><input class="inp" id="v-saltn" type="number" inputmode="decimal" min="0" step="0.25" placeholder="0" value="'+esc(wd&&wd.sn||'')+'" aria-label="Amount"><select class="inp" id="v-saltu" aria-label="Unit">'+SALTU.map(function(u){return '<option'+(u===su?' selected':'')+'>'+u+'</option>'}).join('')+'</select></div><div class="saltq">'+(su==='bags'?['1','2','3','4','6','8']:['1/4','1/2','3/4','1','1.5','2']).map(function(q){return '<button class="cbtn" data-act="saltq" data-v="'+q+'">'+q+'</button>'}).join('')+'</div></div>'}
+    // (no salt amount: Trimline has no way to measure it, Dec 4 2026)
     h+='<label class="fieldlbl">Note (optional)<input class="inp" id="v-note" placeholder="e.g. car parked in the lot, broken curb" value="'+esc(wd&&wd.note||'')+'"></label>';
     var np=PHQ.filter(function(p){return p.v===ov.id}).length+((ov.photos)||0);
     h+='<div class="row"><label class="btn sm ghost photobtn">📷 '+(np?'Add another photo':'Add a photo (optional)')+'<input type="file" accept="image/*" capture="environment" id="v-photo" hidden></label>'+(np?'<span class="note" style="margin:0">'+np+' photo'+(np>1?'s':'')+' added</span>':'')+'</div>';
@@ -1796,7 +1809,9 @@ app.addEventListener('click',function(e){
   else if(a==='oocancel'){ui.oo=null;ui.oowhy='';render()}
   else if(a==='saltq'){var n=document.getElementById('v-saltn');if(n){var q=b.getAttribute('data-v');n.value=String(eval0(q));workDraft()}}
   else if(a==='again'){ui.again=true;render()}
-  else if(a==='end'){ui.ending=true;ui.view='list';render();window.scrollTo(0,0)}
+  else if(a==='roundagain'){crew.round=Date.now();saveCrew();ui.allDone=false;var f=crew.route[0];if(f){ui.sel=f.id;ui.view='detail'}render();window.scrollTo(0,0);toast('Starting over. Stop 1: '+(f?f.name:''))}
+  else if(a==='seelist'){ui.allDone=false;render()}
+  else if(a==='end'){ui.ending=true;ui.allDone=false;ui.view='list';render();window.scrollTo(0,0)}
   else if(a==='cancel-end'){ui.ending=false;render()}
   else if(a==='clockout')clockOut();
   // manager
