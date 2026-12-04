@@ -1051,7 +1051,7 @@ function startSite(id){
 /** Every stop done: start the route over (a 2nd pass), or clock out and send it. */
 function allDoneHTML(){
   var sh=crew.shift,n=crew.route.length;
-  return '<div class="card alldone"><div class="adbig" aria-hidden="true">✓</div><h2>Route done</h2><p class="note">All '+n+' stops · '+(crew.shop?'route time ':'on the clock ')+dur(Date.now()-sh.clockIn)+'</p>'
+  return '<div class="card alldone"><div class="adbig" aria-hidden="true">✓</div><h2>Route done</h2><p class="note">'+(n===1?'Your stop':'All '+n+' stops')+' · '+(crew.shop?'route time ':'on the clock ')+dur(Date.now()-sh.clockIn)+'</p>'
     +'<button class="btn big stop" data-act="end">'+(crew.shop?'Finish route and send it':'Clock out and finish')+'</button>'
     +'<button class="btn big ghost" data-act="roundagain">Start over from stop 1</button>'
     +'<button class="linkbtn" data-act="seelist">See all stops</button></div>';
