@@ -1187,6 +1187,7 @@ function crewSiteHTML(s){
   h+=hoursTable(s);
   var pv=crew.route[i-1],nx=crew.route[i+1];
   h+='<div class="stops"><button class="btn sm" data-act="open" data-id="'+(pv?pv.id:'')+'"'+(pv?'':' disabled')+'>‹ Previous</button><span class="cnt">Stop '+(i+1)+' of '+crew.route.length+'</span><button class="btn sm" data-act="open" data-id="'+(nx?nx.id:'')+'"'+(nx?'':' disabled')+'>'+(nx?'Next: '+esc(nx.name)+' ›':'Last stop')+'</button></div>';
+  if(crew.shift&&!ui.ending)h+='<div style="height:84px"></div><div class="footbar"><button class="btn big stop" data-act="end">'+(crew.shop?'Finish route':'Finish route · Clock out')+'</button></div>';   // only told to do a few? finish from any stop
   return h+'</div>';
 }
 
