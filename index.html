@@ -1201,15 +1201,16 @@ function mgrCall(fn){var a=[].slice.call(arguments,1);return api.apply(null,[fn,
 /** Manager taps during an event: change the screen now, save to Google in the background,
     and put it back (with the reason) if Google says no. */
 function opt(mut,run,ok){
-  var snap=mgr.d?JSON.stringify(mgr.d):null;mgr.pending=(mgr.pending||0)+1;
+  var snap=mgr.d?JSON.stringify(mgr.d):null;mgr.pending=(mgr.pending||0)+1;mgr.pendingAt=Date.now();
   try{if(mgr.d)mut(mgr.d)}catch(e){}
+  var za=zv();if(za&&mgr.all&&mgr.all[za]&&mgr.all[za]!==mgr.d){try{mut(mgr.all[za])}catch(e){}}   // owner's all-zones screen changes at once too
   render();if(ok)toast(ok);
-  return run().then(function(d){mgr.pending--;if(d&&d.zoneInfo&&!mgr.pending){mgr.d=d;render()}},function(e){mgr.pending--;if(snap){mgr.d=JSON.parse(snap);render()}toast('Didn’t save: '+(e&&e.message||e))});
+  return run().then(function(d){mgr.pending=Math.max(0,mgr.pending-1);if(d&&d.zoneInfo&&!mgr.pending){mgr.d=d;render()}if(!mgr.pending&&mgr.all)loadAll()},function(e){mgr.pending=Math.max(0,mgr.pending-1);if(snap){mgr.d=JSON.parse(snap);render()}toast('Didn’t save: '+(e&&e.message||e));if(mgr.all)loadAll()});
 }
 function zinfo(d){return (d.zoneInfo||[]).filter(function(z){return z.name===d.zone})[0]||{}}
 function mgrKey(){return 'snow.mgrd.'+(zv()||'all')}
 function mgrFromCache(){if(mgr.d)return;var c=lsGet(mgrKey(),null);if(c&&c.d){mgr.d=c.d;mgr.loaded=c.t;mgr.stale=true}}
-function loadMgr(){return mgrCall('mgrData',zv()).then(function(d){if(mgr.pending)return d;mgr.d=d;mgr.err='';mgr.stale=false;mgr.loaded=Date.now();try{var j=JSON.stringify({t:mgr.loaded,d:d});if(j.length<1500000)localStorage.setItem(mgrKey(),j)}catch(e){}render();if(isDesk()&&!mgr.zone&&ui.tab==='live')loadAll();return d},function(e){mgr.err=String(e&&e.message||e);if(!mgr.d)render();throw e})}
+function loadMgr(){if(mgr.pending&&Date.now()-(mgr.pendingAt||0)>45000)mgr.pending=0;return mgrCall('mgrData',zv()).then(function(d){if(mgr.pending)return d;mgr.d=d;mgr.err='';mgr.stale=false;mgr.loaded=Date.now();try{var j=JSON.stringify({t:mgr.loaded,d:d});if(j.length<1500000)localStorage.setItem(mgrKey(),j)}catch(e){}render();if(isDesk()&&!mgr.zone&&ui.tab==='live')loadAll();return d},function(e){mgr.err=String(e&&e.message||e);if(!mgr.d)render();throw e})}
 function msiteById(id){return mgr.d?siteById(id,mgr.d.sites):null}
 function loginHTML(){
   var who=ui.mgrWho&&ui.mgrWho!=='@owner'?ui.mgrWho:'Owner';
@@ -1274,7 +1275,7 @@ function attnHTML(items,running){
 /* ---------- owner on a computer: every zone side by side ---------- */
 function loadAll(){
   var d=mgr.d;if(!d||!d.zones||mgr.allBusy)return;mgr.allBusy=1;
-  Promise.all(d.zones.map(function(z){return mgrCall('mgrData',z).then(function(x){return x},function(){return null})})).then(function(list){mgr.allBusy=0;mgr.all={};list.forEach(function(x,i){if(x)mgr.all[d.zones[i]]=x});mgr.allAt=Date.now();render()},function(){mgr.allBusy=0});
+  Promise.all(d.zones.map(function(z){return mgrCall('mgrData',z).then(function(x){return x},function(){return null})})).then(function(list){mgr.allBusy=0;if(mgr.pending)return;mgr.all={};list.forEach(function(x,i){if(x)mgr.all[d.zones[i]]=x});mgr.allAt=Date.now();if(!mgr.pending)render()},function(){mgr.allBusy=0});
 }
 function deskHTML(d){
   var A=mgr.all||{},zs=d.zones.filter(function(z){return A[z]});
@@ -1716,9 +1717,11 @@ setInterval(function(){
 setInterval(function(){
   if(document.hidden)return;
   if(ui.mode==='crew')sync();
-  else if(ui.mode==='mgr'&&ui.tab==='live'&&mgr.token){loadMgr().catch(function(){})}
   else if(ui.mode==='mgr'&&ui.tab==='log'&&mgr.token)loadLog();
 },60000+Math.floor(Math.random()*15000));
+function mgrLive(){if(ui.mode==='mgr'&&ui.tab==='live'&&mgr.token&&!document.hidden)loadMgr().catch(function(){})}
+setInterval(mgrLive,20000+Math.floor(Math.random()*4000));   // who's on the clock, events: keep up within ~20 s
+document.addEventListener('visibilitychange',mgrLive);window.addEventListener('focus',mgrLive);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ui.mode==='crew')sync()});
 window.addEventListener('online',function(){if(ui.mode==='crew')sync()});
 
