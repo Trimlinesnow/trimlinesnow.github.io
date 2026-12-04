@@ -779,10 +779,17 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .install>div{flex:1 1 220px}.install>div>b{display:block;font-size:16px}.install li b{display:inline}.install small{opacity:.9}
 .install ol{margin:6px 0 0;padding-left:20px;line-height:1.5}.install .linkbtn{color:#fff;opacity:.85}
 .install .btn.primary{background:#fff;color:#1C7ED6;border-color:#fff}
+/* walkway van: who's riding today */
+.vancard{margin:10px 0 12px;padding:12px 14px;border-radius:12px;background:#E7F5FF;border:2px solid #74C0FC}
+.vancard.need{background:#FFF4E6;border-color:#FF922B}
+.vancard b{display:block;margin-bottom:8px}
+.vanpick{display:flex;flex-wrap:wrap;gap:8px}
+.vanp{min-height:48px;padding:10px 16px;border-radius:24px;border:2px solid #868E96;background:#fff;font:inherit;font-weight:600;color:#212529}
+.vanp.on{background:#2B8A3E;border-color:#2B8A3E;color:#fff}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
-var WANT_VER='2026-12-04.3'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-04.4'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -822,7 +829,7 @@ function equipInfo(k){for(var i=0;i<EQUIP.length;i++)if(EQUIP[i].k===k)return EQ
 var ui={rtype:'',pickRoute:false,mode:'pick',sel:null,view:'list',tool:'s',mark:null,zoom:0,confirm:false,tab:'live',q:'',ending:false,again:false};
 var data={crew:[],crewZones:[],managers:[],zones:[],ver:-1};
 var me=lsGet('snow.me',null);
-var crew={covering:'',shop:false,team:null,plow:null,equip:'',helping:'',routes:{},types:[],active:'',pick:'',route:[],ver:-1,shift:null,queue:[],last:0,offline:false};
+var crew={people:[],vanWith:[],covering:'',shop:false,team:null,plow:null,equip:'',helping:'',routes:{},types:[],active:'',pick:'',route:[],ver:-1,shift:null,queue:[],last:0,offline:false};
 var mgr={me:lsGet('snow.mgrme',null),zone:lsGet('snow.zone',''),zoneEdit:null,mgrs:null,mgrEdit:null,tempMode:null,typeEdit:null,hrsOpen:false,log:null,lg:{scope:'storm',auto:lsGet('snow.lgauto',true),kind:'note',to:''},token:lsGet('snow.mgr',null),d:null,dirty:false,editing:null,importing:null,crewEdit:null};
 var imgs={},imgWait={};
 var toastT=null,suppress=false,drag=null,pinch=null,ZMAX=10;
@@ -871,8 +878,8 @@ function photoCard(s){
 
 /* ---------- crew: local shift + queue ---------- */
 function ck(k){return 'snow.'+k+'.'+me}
-function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet(ck('ver'),-1);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);applyRoute()}
-function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop)}
+function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet(ck('ver'),-1);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.vanWith=lsGet(ck('vanwith'),[]);applyRoute()}
+function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('vanwith'),crew.vanWith)}
 function myTypes(){var r=crew.routes||{};var t=(crew.types||[]).filter(function(x){return r[x]&&r[x].length});Object.keys(r).forEach(function(x){if(t.indexOf(x)<0&&r[x].length)t.push(x)});return t}
 function eff(){var r=crew.routes||{};if(crew.pick&&r[crew.pick]&&r[crew.pick].length)return crew.pick;if(crew.active&&r[crew.active]&&r[crew.active].length)return crew.active;return myTypes()[0]||''}
 function applyRoute(){crew.route=(crew.routes||{})[eff()]||[]}
@@ -897,6 +904,8 @@ function syncDone(r,t0){
     var first=crew.ver<0,beforeType=eff(),before=crew.route.slice(),msg='';
     if(typeof r.equip==='string')crew.equip=r.equip;
     if(typeof r.shop==='boolean')crew.shop=r.shop;
+    if(r.people)crew.people=r.people;
+    if(r.shift&&!r.shift.same&&typeof r.shift['with']==='string'&&r.shift['with']&&!crew.queue.length)crew.vanWith=r.shift['with'].split(', ');
     if(typeof r.covering==='string'&&r.covering!==crew.covering){if(!first)msg=r.covering?'You are driving the '+r.covering+' route today.':'You are back on your own route.';crew.covering=r.covering}
     if(r.order)crew.order=r.order;
     if('plow' in r){var was=crew.plow||{},nowP=r.plow||null,ready=[];
@@ -944,6 +953,10 @@ function hoursTable(s){
   var H=s.hours;if(!H)return '';var today=new Date().getDay();
   return '<div class="card pad sec"><h3>Business hours</h3><div class="htable">'+WEEK.map(function(d){var x=H[d];return '<div class="hrow'+(d===today?' today':'')+'"><span>'+DAYS[d]+(d===today?' · today':'')+'</span><b>'+(x===null?'Closed':(!x||!x[0]||!x[1])?'<span class="note">Not set</span>':t12(x[0])+' – '+t12(x[1]))+'</b></div>'}).join('')+'</div></div>';
 }
+/** Walkway van: who's riding today. Asked before the first stop; can be changed any time. */
+function needVan(){if(crew.people.length&&!crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}).length){ui.view='list';ui.sel=null;render();window.scrollTo(0,0);toast('First tick who’s in the van today.');return true}return false}
+function vanHTML(){if(!crew.people.length)return '';var w=crew.vanWith;
+  return '<div class="vancard'+(w.length?'':' need')+'"><b>Who’s in the van today?</b><div class="vanpick">'+crew.people.map(function(n){var on=w.indexOf(n)>=0;return '<button class="vanp'+(on?' on':'')+'" data-act="vanp" data-v="'+esc(n)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'</div></div>'}
 function teamVis(){return crew.team&&crew.team.visits||[]}
 function openVisit(){return (crew.shift?crew.shift.visits:[]).filter(function(v){return !v.stop})[0]||teamVis().filter(function(v){return !v.stop})[0]}
 function visitsFor(id){var t=eff();return (crew.shift?crew.shift.visits:[]).concat(teamVis()).filter(function(v){return v.site===id&&(!v.route||v.route===t)})}
@@ -995,6 +1008,7 @@ function upNext(){var ov=openVisit();for(var i=0;i<crew.route.length;i++){var s=
 function nextStop(){return upNext()}
 function skipSite(id){
   var s=siteById(id);if(!s)return;
+  if(needVan())return;
   if(!crew.shift&&crew.shop)clockIn(true);
   if(!crew.shift)return;
   var why=ui.skipWhy,note=((document.getElementById('sk-note')||{}).value||'').trim();
@@ -1012,9 +1026,10 @@ function skipSite(id){
 function skipForm(s){
   return '<div class="work skipbox"><h3>Skip '+esc(s.name)+'?</h3><p class="note" style="margin:0">Pick why. The office sees it right away.</p><div class="skr">'+(showPlow()&&SKIPR.indexOf('Not plowed yet')<0?['Not plowed yet']:[]).concat(SKIPR).map(function(r){return '<button class="cbtn'+(ui.skipWhy===r?' on':'')+'" data-act="skipwhy" data-v="'+esc(r)+'">'+esc(r)+'</button>'}).join('')+'</div><input class="inp" id="sk-note" placeholder="'+(ui.skipWhy==='Other'?'Why are you skipping it? (needed)':'Anything else? (optional)')+'"><div class="row"><button class="btn ghost" data-act="skipcancel">Cancel</button><button class="btn danger" data-act="skipgo" data-id="'+s.id+'"'+(ui.skipWhy?'':' disabled')+'>Skip this site</button></div></div>';
 }
-function clockIn(quiet){gpsOn();var id=uid();crew.shift={id:id,clockIn:Date.now(),visits:[]};ui.ended=null;push({type:'in',id:id});if(quiet)return;render();toast('Clocked in at '+clock(crew.shift.clockIn)+'. Drive safe.')}
+function clockIn(quiet){gpsOn();var id=uid();crew.shift={id:id,clockIn:Date.now(),visits:[]};ui.ended=null;push({type:'in',id:id,'with':crew.people.length?crew.vanWith.slice():undefined});if(quiet)return;render();toast('Clocked in at '+clock(crew.shift.clockIn)+'. Drive safe.')}
 function startSite(id){
   var s=siteById(id);if(!s)return;
+  if(needVan())return;
   if(!crew.shift&&crew.shop)clockIn(true);   // shop-clock people: the first stop starts the route
   if(!crew.shift)return;
   if(openVisit()){toast('Finish the site you are at first.');return}
@@ -1105,6 +1120,7 @@ function crewHeader(){
   if(sh)h+='<div class="shiftbar"><span class="pill on"><i class="blink"></i>'+(crew.shop?'On route':'On the clock')+'</span><span>since '+clock(sh.clockIn)+' · <b id="shiftclock">'+dur(Date.now()-sh.clockIn)+'</b></span><span class="sp"></span><span class="cnt">'+done+' of '+crew.route.length+' done'+(skp?' · '+skp+' skipped':'')+'</span></div>';
   if(crew.helping)h+='<p class="helpbar">Helping <b>'+esc(crew.helping)+'</b> this event</p>';
   if(crew.covering)h+='<p class="helpbar">Driving the <b>'+esc(crew.covering)+'</b> route today</p>';
+  h+=vanHTML();
   if(crew.team)h+='<p class="helpbar teambar">Team <b>'+esc(crew.team.name)+'</b>'+(crew.team.members.length?' · '+crew.team.members.map(function(m){return esc(m.name)+(m.on?' <span class="ton">on</span>':'')}).join(', '):'')+'</p>';
   if(crew.offline)h+='<p class="offline">No signal right now. Everything you tap is saved on this phone.</p>';
   if(crew.queue.length&&(crew.offline||Date.now()-(crew.queue[0].t||0)>20000))h+='<p class="queue" style="margin:8px 0 0">'+crew.queue.length+' update'+(crew.queue.length===1?'':'s')+' waiting for signal. They send on their own; keep the app open.</p>';
@@ -1263,7 +1279,7 @@ function deskHTML(d){
   var A=mgr.all||{},zs=d.zones.filter(function(z){return A[z]});
   if(!zs.length){if(!mgr.allBusy)loadAll();return '<div class="cmd-load"><div class="cmd-spin"></div><p>Linking every zone…</p></div>'}
   var items=[],tot={on:0,crew:0,done:0,total:0,skip:0,ms:0,ev:0};
-  zs.forEach(function(z){var x=A[z];items=items.concat(attn(x,true));if(x.storm)tot.ev++;x.live.forEach(function(l){var mem=isMem(l,x);if(!l.members&&!l.routeOnly)tot.crew++;if(l.shift){if(!l.members){tot.on++;if(!l.shift.shop)tot.ms+=Date.now()-l.shift.clockIn}if(!mem){tot.done+=l.done||0;tot.total+=l.total||0;tot.skip+=l.skipped||0}}})});
+  zs.forEach(function(z){var x=A[z];items=items.concat(attn(x,true));if(x.storm)tot.ev++;x.live.forEach(function(l){var mem=isMem(l,x);if(!mem&&!l.routeOnly)tot.crew++;if(l.shift){if(!mem){tot.on++;if(!l.shift.shop)tot.ms+=Date.now()-l.shift.clockIn}if(!mem){tot.done+=l.done||0;tot.total+=l.total||0;tot.skip+=l.skipped||0}}})});
   items.sort(function(a,b){return b.lv-a.lv});
   var P=mgr.kprev||{};mgr.kprev={on:tot.on,done:tot.done,skip:tot.skip,ev:tot.ev};
   var pct=tot.total?Math.round(100*tot.done/tot.total):0;
@@ -1384,7 +1400,7 @@ function stormOnly(d){d=d||mgr.d;return !!(d&&d.storm)&&(mgr.tempMode==null?true
 function eqOf(n){var c=(mgr.d&&mgr.d.crew||[]).filter(function(x){return x.name===n})[0];return c?c.equip||'':''}
 /** Walkway teams: the team card carries the route progress, each member row carries their own clock. */
 function isMem(l,d){return !!(l.team&&d.live.some(function(x){return x.crew===l.team}))}
-function people(d){return d.live.filter(function(l){return !l.members&&!l.routeOnly})}
+function people(d){return d.live.filter(function(l){return !isMem(l,d)&&!l.routeOnly})}
 function liveOf(n){return (mgr.d&&mgr.d.live||[]).filter(function(l){return l.crew===n})[0]}
 function stat(l){return !l||!l.shift?'off':l.current?'now':'on'}
 function routeOf(n,T){return mgr.d.routes.filter(function(r){return r.crew===n&&r.type===T}).sort(function(a,b){return a.order-b.order})}
@@ -1423,8 +1439,8 @@ function mgrCrewHTML(d){
       if(d.zones.length>1)r+='<div class="flabel">Working in</div><div class="cgrp">'+d.zones.map(function(z){var on=(l.helping||l.zone)===z;return '<button class="cbtn'+(on?' on':'')+'" data-act="sethelp" data-c="'+esc(l.crew)+'" data-v="'+(z===l.zone?'':esc(z))+'">'+esc(z)+(z===l.zone?' <small>home</small>':'')+'</button>'}).join('')+'</div>';
       if(l.shift)r+='<div class="meta">'+(l.shift.shop?'On route since ':'Clocked in ')+clock(l.shift.clockIn)+' · '+dur(Date.now()-l.shift.clockIn)+' · '+(l.done||0)+' done'+(l.skipped?' · <b class="skiptx">'+l.skipped+' skipped</b>':'')+'</div>';
       var left=l.route?leftOf(l).length:0;
-      r+='<div class="lacts"><button class="btn sm" data-act="goroute" data-v="'+esc(l.crew)+'">Edit route</button>'+(l.members?l.members.map(function(m){return '<button class="btn sm" data-act="fixopen" data-v="'+esc(m.name)+'">Fix times: '+esc(m.name)+'</button>'}).join(''):'<button class="btn sm" data-act="fixopen" data-v="'+esc(l.crew)+'">Fix times</button>')+(left?'<button class="btn sm" data-act="moveleft" data-v="'+esc(l.crew)+'">Move '+(l.shift&&l.done?'their '+left+' left':'all '+left)+'…</button>':'');
-      if(l.members)l.members.filter(function(m){return m.on}).forEach(function(m){r+=ui.confirm==='out:'+m.name?'<button class="btn sm danger armed" data-act="force-out" data-v="'+esc(m.name)+'">Tap again to clock out '+esc(m.name)+'</button>':'<button class="btn sm ghost" data-act="ask-out" data-v="'+esc(m.name)+'">Clock out '+esc(m.name)+'</button>'});
+      r+='<div class="lacts"><button class="btn sm" data-act="goroute" data-v="'+esc(l.crew)+'">Edit route</button>'+(l.members&&l.members.some(function(m){return m.clock})?l.members.map(function(m){return '<button class="btn sm" data-act="fixopen" data-v="'+esc(m.name)+'">Fix times: '+esc(m.name)+'</button>'}).join(''):'<button class="btn sm" data-act="fixopen" data-v="'+esc(l.crew)+'">Fix times</button>')+(left?'<button class="btn sm" data-act="moveleft" data-v="'+esc(l.crew)+'">Move '+(l.shift&&l.done?'their '+left+' left':'all '+left)+'…</button>':'');
+      if(l.members&&l.members.some(function(m){return m.clock}))l.members.filter(function(m){return m.clock}).forEach(function(m){r+=ui.confirm==='out:'+m.name?'<button class="btn sm danger armed" data-act="force-out" data-v="'+esc(m.name)+'">Tap again to clock out '+esc(m.name)+'</button>':'<button class="btn sm ghost" data-act="ask-out" data-v="'+esc(m.name)+'">Clock out '+esc(m.name)+'</button>'});
       else if(l.shift)r+=ui.confirm==='out:'+l.crew?'<button class="btn sm danger armed" data-act="force-out" data-v="'+esc(l.crew)+'">Tap again to clock out</button>':'<button class="btn sm ghost" data-act="ask-out" data-v="'+esc(l.crew)+'">Clock out</button>';
       r+='</div></div>';
     }
@@ -1442,7 +1458,7 @@ function cmdAttnHTML(items,running){
   return '<div class="cmd-alert"><div class="cmd-alert-h"><span class="siren"></span>Needs attention<b>'+items.length+'</b></div>'+items.map(function(x,i){var act=x.z?'data-act="pick-zone" data-v="'+esc(x.z)+'"':x.act?'data-act="'+x.act+'"':'data-act="lopen-go" data-v="'+esc(x.c)+'"';return '<button class="cmd-arow lv'+x.lv+'" style="--i:'+i+'" '+act+'><span class="sev">'+(x.lv>1?'Urgent':'Check')+'</span><span class="msg">'+x.t.replace(/ <span class="chip">.*?<\/span>/,'')+'</span><span class="zt">→</span></button>'}).join('')+'</div>';
 }
 function zoneCmdHTML(d){
-  var on=0,crew=people(d).length,dn=0,tt=0,sk=0,ms=0;d.live.forEach(function(l){if(!l.shift)return;if(!l.members){on++;if(!l.shift.shop)ms+=Date.now()-l.shift.clockIn}if(!isMem(l,d)){dn+=l.done||0;tt+=l.total||0;sk+=l.skipped||0}});
+  var on=0,crew=people(d).length,dn=0,tt=0,sk=0,ms=0;d.live.forEach(function(l){if(!l.shift)return;if(!isMem(l,d)){on++;if(!l.shift.shop)ms+=Date.now()-l.shift.clockIn}if(!isMem(l,d)){dn+=l.done||0;tt+=l.total||0;sk+=l.skipped||0}});
   var pct=tt?Math.round(100*dn/tt):0,zi=(d.zoneInfo||[]).filter(function(z){return z.name===d.zone})[0]||{};
   var P=mgr.zprev||{},key=d.zone;if(P.z!==key)P={};mgr.zprev={z:key,on:on,dn:dn,sk:sk,pct:pct};
   var num=function(k,v){return '<b class="cnt" data-from="'+(P[k]==null?0:P[k])+'" data-to="'+v+'">'+v+'</b>'};
@@ -1771,6 +1787,7 @@ app.addEventListener('click',function(e){
   else if(a==='open'){if(bid){ui.skip=null;ui.sel=bid;ui.view='detail';ui.zoom=0;ui.mark=null;ui.again=false;render();window.scrollTo(0,0)}}
   else if(a==='back'){ui.view='list';ui.sel=null;render();window.scrollTo(0,0)}
   else if(a==='clockin')clockIn();
+  else if(a==='vanp'){var w=crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}),i=w.indexOf(v);if(i>=0)w.splice(i,1);else w.push(v);crew.vanWith=crew.people.filter(function(n){return w.indexOf(n)>=0});if(crew.shift)push({type:'with',shift:crew.shift.id,'with':crew.vanWith.slice()});else saveCrew();render()}
   else if(a==='startsite')startSite(bid);
   else if(a==='skipask'){ui.skip=bid;ui.skipWhy='';render()}
   else if(a==='skipwhy'){var kn=document.getElementById('sk-note'),kv=kn?kn.value:'';ui.skipWhy=v;render();var kn2=document.getElementById('sk-note');if(kn2){kn2.value=kv;if(v==='Other')kn2.focus()}}
