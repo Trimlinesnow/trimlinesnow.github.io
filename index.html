@@ -1048,13 +1048,19 @@ function startSite(id){
   var v={id:uid(),site:id,start:Date.now(),stop:0,svc:'',salt:'',note:'',route:eff(),why:why};crew.shift.visits.push(v);
   push({type:'start',id:v.id,shift:crew.shift.id,site:id,siteName:s.name,route:v.route,t:v.start,gps:here(),why:why});ui.again=false;render();
 }
-/** Every stop done: start the route over (a 2nd pass), or clock out and send it. */
-function allDoneHTML(){
-  var sh=crew.shift,n=crew.route.length;
-  return '<div class="card alldone"><div class="adbig" aria-hidden="true">✓</div><h2>Route done</h2><p class="note">'+(n===1?'Your stop':'All '+n+' stops')+' · '+(crew.shop?'route time ':'on the clock ')+dur(Date.now()-sh.clockIn)+'</p>'
-    +'<button class="btn big stop" data-act="end">'+(crew.shop?'Finish route and send it':'Clock out and finish')+'</button>'
+/** The finish page: after the last stop, or from the red Finish route button at any time.
+    Clock out (with an optional note for the office), start the route over, or go back to it. */
+function finishHTML(){
+  var sh=crew.shift,n=crew.route.length,r0=crew.round||0,ov=openVisit(),all=!nextStop()&&!ov;
+  var done=crew.route.filter(function(s){return resolved(s.id)}).length;
+  var h='<div class="card alldone">'+(all?'<div class="adbig" aria-hidden="true">✓</div><h2>Route done</h2>':'<h2>Finish your route?</h2>')
+    +'<p class="note">'+(all?(n===1?'Your stop':'All '+n+' stops'):done+' of '+n+' stops done')+' · '+(crew.shop?'route time ':'on the clock ')+dur(Date.now()-sh.clockIn)+'</p>'
+    +(ov?'<p class="queue">You are still working at '+esc((siteById(ov.site)||{}).name||'a site')+'. Finishing will stop it too.</p>':'')
+    +'<label class="fieldlbl" style="text-align:left">Note for the office (optional)<textarea class="inp" id="o-note" placeholder="e.g. office only had us do 2 sites, damage, a site you skipped and why"></textarea></label>'
+    +'<button class="btn big stop" data-act="clockout">'+(crew.shop?'Finish route and send it':'Clock out and finish')+'</button>'
     +'<button class="btn big ghost" data-act="roundagain">Start over from stop 1</button>'
-    +'<button class="linkbtn" data-act="seelist">See all stops</button></div>';
+    +'<button class="linkbtn" data-act="cancel-end">'+(all?'See all stops':'Back to my route')+'</button></div>';
+  return h;
 }
 function stopSite(){
   var v=openVisit();if(!v)return;
@@ -1153,11 +1159,8 @@ function crewListHTML(){
   if(!sh){
     h+=crew.shop?'<div class="card confirm" style="margin-top:14px"><h3>'+(ui.ended?'Next event':'Ready to go?')+'</h3><p class="note" style="margin:0">Clock in at the shop as usual. Your hours come from the shop clock, not this app. When you get to your first stop, open it and tap <b>Start this site</b>.</p></div>'
       :'<div class="card confirm" style="margin-top:14px"><h3>'+(ui.ended?'Next event':'Ready to go?')+'</h3><p class="note" style="margin:0">Tap this when you get to your machine. It starts your clock.</p><button class="btn big go" data-act="clockin">On site · Clock in</button></div>';
-  }else if(ui.ending){
-    var done=sh.visits.filter(function(v){return v.stop}).length,ov=openVisit();
-    h+='<div class="card confirm" style="margin-top:14px"><h3>'+(crew.shop?'Finish route and send it?':'Finish route and clock out?')+'</h3><div class="sumrow"><span>'+(crew.shop?'Route time':'On the clock')+'</span><b>'+dur(Date.now()-sh.clockIn)+'</b></div><div class="sumrow"><span>Sites done</span><b>'+done+' of '+crew.route.length+'</b></div>'+(ov?'<p class="queue">You are still working at '+esc((siteById(ov.site)||{}).name||'a site')+'. '+(crew.shop?'Finishing':'Clocking out')+' will stop it too.</p>':'')+'<label class="fieldlbl">Note for the office (optional)<textarea class="inp" id="o-note" placeholder="Anything they should know: damage, a site you skipped and why"></textarea></label><div class="row"><button class="btn ghost" data-act="cancel-end">Keep working</button><span style="flex:1"></span><button class="btn stop" data-act="clockout">'+(crew.shop?'Send route':'Clock out and send')+'</button></div></div>';
   }
-  if(ui.allDone&&sh&&!ui.ending&&!openVisit()&&!nextStop())return h+allDoneHTML();
+  if(sh&&(ui.ending||(ui.allDone&&!openVisit()&&!nextStop())))return h+finishHTML();
   if(!crew.route.length&&crew.ver<0)h+='<div class="empty" style="margin-top:14px"><span class="spin"></span> Getting your route…</div>';
   else if(!crew.route.length)h+='<div class="empty" style="margin-top:14px">No stops on '+(eff()?'your '+esc(eff())+' route':'your route')+' yet. The office assigns them, and they show up here on their own.</div>';
   else{
@@ -1810,10 +1813,9 @@ app.addEventListener('click',function(e){
   else if(a==='oocancel'){ui.oo=null;ui.oowhy='';render()}
   else if(a==='saltq'){var n=document.getElementById('v-saltn');if(n){var q=b.getAttribute('data-v');n.value=String(eval0(q));workDraft()}}
   else if(a==='again'){ui.again=true;render()}
-  else if(a==='roundagain'){crew.round=Date.now();saveCrew();ui.allDone=false;var f=crew.route[0];if(f){ui.sel=f.id;ui.view='detail'}render();window.scrollTo(0,0);toast('Starting over. Stop 1: '+(f?f.name:''))}
-  else if(a==='seelist'){ui.allDone=false;render()}
+  else if(a==='roundagain'){crew.round=Date.now();saveCrew();ui.allDone=false;ui.ending=false;var f=crew.route[0];if(f){ui.sel=f.id;ui.view='detail'}render();window.scrollTo(0,0);toast('Starting over. Stop 1: '+(f?f.name:''))}
   else if(a==='end'){ui.ending=true;ui.allDone=false;ui.view='list';render();window.scrollTo(0,0)}
-  else if(a==='cancel-end'){ui.ending=false;render()}
+  else if(a==='cancel-end'){ui.ending=false;ui.allDone=false;render()}
   else if(a==='clockout')clockOut();
   // manager
   else if(a==='to-mgr'){ui.mode=mgr.token?'mgr':'mgr-login';if(mgr.token)loadMgr().catch(function(){});else api('mgrHasPin').then(function(h){ui.firstPin=!h;var p=document.getElementById('pin'),pv=p?p.value:'';render();var q=document.getElementById('pin');if(q&&pv)q.value=pv},function(){});render()}
