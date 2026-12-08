@@ -895,7 +895,7 @@ function photoCard(s){
 
 /* ---------- crew: local shift + queue ---------- */
 function ck(k){return 'snow.'+k+'.'+me}
-function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet('snow.rrev','')===RREV?lsGet(ck('ver'),-1):-1;lsSet('snow.rrev',RREV);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('vanwith'),[]);applyRoute()}
+function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet('snow.rrev','')===RREV?lsGet(ck('ver'),-1):-1;lsSet('snow.rrev',RREV);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('shift'),null)?lsGet(ck('vanwith'),[]):[];applyRoute()}
 function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('round'),crew.round||0);lsSet(ck('vanwith'),crew.vanWith)}
 function myTypes(){var r=crew.routes||{};var t=(crew.types||[]).filter(function(x){return r[x]&&r[x].length});Object.keys(r).forEach(function(x){if(t.indexOf(x)<0&&r[x].length)t.push(x)});return t}
 function eff(){var r=crew.routes||{};if(crew.pick&&r[crew.pick]&&r[crew.pick].length)return crew.pick;if(crew.active&&r[crew.active]&&r[crew.active].length)return crew.active;return myTypes()[0]||''}
@@ -1095,7 +1095,7 @@ function clockOut(){
   var ov=openVisit();if(ov){ov.stop=t;push({type:'stop',id:ov.id,t:t,svc:'',salt:'',note:'closed at clock-out'})}
   var sh=crew.shift;ui.ended={clockIn:sh.clockIn,clockOut:t,done:sh.visits.filter(function(v){return v.stop}).length,total:crew.route.length};
   push({type:'out',shift:sh.id,t:t,note:note});
-  crew.shift=null;crew.round=0;ui.allDone=false;gpsOff();saveCrew();ui.ending=false;ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
+  crew.shift=null;crew.round=0;crew.vanWith=[];ui.allDone=false;   // next route starts with nobody tickedgpsOff();saveCrew();ui.ending=false;ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
 }
 
 /* ---------- crew screens ---------- */
