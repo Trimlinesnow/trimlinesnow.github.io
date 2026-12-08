@@ -799,6 +799,9 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .taskbig{margin:10px 0;padding:10px 14px;border-radius:10px;font-size:17px;font-weight:700;background:#e9ecef;color:#343a40}
 .taskbig.salt{background:#d0ebff;color:#1864ab}
 .checks.need{outline:3px solid #ff922b;outline-offset:4px;border-radius:8px}
+/* readable on a dark-themed tablet too */
+.vancard{color:#1c2733}.vancard.set{padding:10px 14px}.vancard.set b{display:inline;margin:0}
+.install,.install b,.install small{color:#fff}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
@@ -970,6 +973,7 @@ function hoursTable(s){
 /** Walkway van: who's riding today. Asked before the first stop; can be changed any time. */
 function needVan(){if(crew.people.length&&!crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}).length){ui.view='list';ui.sel=null;render();window.scrollTo(0,0);toast('First tick who’s in the van today.');return true}return false}
 function vanHTML(){if(!crew.people.length)return '';var w=crew.vanWith;
+  if(crew.shift&&w.length)return '<div class="vancard set"><b>In the van today:</b> '+esc(w.join(', '))+'</div>';   // locked once the route starts (owner, Dec 8)
   return '<div class="vancard'+(w.length?'':' need')+'"><b>Who’s in the van today?</b><div class="vanpick">'+crew.people.map(function(n){var on=w.indexOf(n)>=0;return '<button class="vanp'+(on?' on':'')+'" data-act="vanp" data-v="'+esc(n)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'</div></div>'}
 function teamVis(){return crew.team&&crew.team.visits||[]}
 function openVisit(){return (crew.shift?crew.shift.visits:[]).filter(function(v){return !v.stop})[0]||teamVis().filter(function(v){return !v.stop})[0]}
