@@ -798,6 +798,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .task.salt{background:#d0ebff;color:#1864ab}
 .taskbig{margin:10px 0;padding:10px 14px;border-radius:10px;font-size:17px;font-weight:700;background:#e9ecef;color:#343a40}
 .taskbig.salt{background:#d0ebff;color:#1864ab}
+.checks.need{outline:3px solid #ff922b;outline-offset:4px;border-radius:8px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
@@ -1071,6 +1072,7 @@ function finishHTML(){
 }
 function stopSite(){
   var v=openVisit();if(!v)return;
+  if(/plow/i.test(eff())&&!/salt|walk/i.test(eff())&&!app.querySelector('[data-svc]:checked')){toast('Tick what you did first (Plowed lot).');var c=app.querySelector('.checks');if(c){c.classList.add('need');c.scrollIntoView({block:'center'})}return}
   if(!crew.shift&&crew.shop)clockIn(true);   // finishing a teammate's stop starts this person's route too
   var svc=[].slice.call(app.querySelectorAll('[data-svc]:checked')).map(function(x){return x.value}).join(', ');
   var sn=((document.getElementById('v-saltn')||{}).value||'').trim(),su=(document.getElementById('v-saltu')||{}).value||'';
@@ -1196,6 +1198,7 @@ function crewSiteHTML(s){
     h+='<div class="work"><div class="row"><span class="pill now"><i class="blink"></i>Working here</span><span class="note" style="margin:0">since '+clock(ov.start)+'</span></div><div class="timer" id="visitclock">'+tick(Date.now()-ov.start)+'</div>';
     var eq=equipInfo(crew.equip),does=eq?eq.does:SVC,on=eq?eq.on.slice():['Plowed lot'];
     if(eq&&eq.k==='Pickup – plow + salter'&&/salt/i.test(eff()))on=['Salted lot'];
+    if(/plow/i.test(eff())&&!/salt|walk/i.test(eff()))on=[];   // plow routes: nothing ticked, they tick what they did (owner, Dec 8)
     var wd=ui.wd&&ui.wd.id===ov.id?ui.wd:null;if(wd&&wd.svc)on=wd.svc;
     h+='<div class="checks">'+does.map(function(x){var k=SVC.indexOf(x);return '<label><input type="checkbox" data-svc value="'+x+'" id="svc'+k+'"'+(on.indexOf(x)>=0?' checked':'')+'>'+x+'</label>'}).join('')+'</div>';
     // (no salt amount: Trimline has no way to measure it, Dec 4 2026)
