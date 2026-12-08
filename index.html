@@ -796,6 +796,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
+var RREV='2026-12-08b';   // bump to make every phone reload its route lists
 var WANT_VER='2026-12-08.3'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
@@ -885,7 +886,7 @@ function photoCard(s){
 
 /* ---------- crew: local shift + queue ---------- */
 function ck(k){return 'snow.'+k+'.'+me}
-function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet(ck('ver'),-1);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('vanwith'),[]);applyRoute()}
+function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet('snow.rrev','')===RREV?lsGet(ck('ver'),-1):-1;lsSet('snow.rrev',RREV);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('vanwith'),[]);applyRoute()}
 function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('round'),crew.round||0);lsSet(ck('vanwith'),crew.vanWith)}
 function myTypes(){var r=crew.routes||{};var t=(crew.types||[]).filter(function(x){return r[x]&&r[x].length});Object.keys(r).forEach(function(x){if(t.indexOf(x)<0&&r[x].length)t.push(x)});return t}
 function eff(){var r=crew.routes||{};if(crew.pick&&r[crew.pick]&&r[crew.pick].length)return crew.pick;if(crew.active&&r[crew.active]&&r[crew.active].length)return crew.active;return myTypes()[0]||''}
@@ -1158,6 +1159,7 @@ function crewListHTML(){
   var h=crewHeader(),sh=crew.shift;
   if(ui.ended){var e=ui.ended;h+='<div class="card confirm" style="margin-top:14px"><h3>Route sent to the office</h3><div class="sumrow"><span>'+(crew.shop?'Route start':'On site')+'</span><b>'+clock(e.clockIn)+'</b></div><div class="sumrow"><span>'+(crew.shop?'Route end':'Clocked out')+'</span><b>'+clock(e.clockOut)+'</b></div><div class="sumrow"><span>'+(crew.shop?'Route time':'Total time')+'</span><b>'+dur(e.clockOut-e.clockIn)+'</b></div><div class="sumrow"><span>Sites done</span><b>'+e.done+' of '+e.total+'</b></div>'+(crew.queue.length?'<p class="queue">Still sending. Keep the app open until this message goes away.</p>':'<p class="note">'+(crew.shop?'The office has your stops. Clock out at the shop as usual.':'The office has your times. Nice work.')+'</p>')+'</div>'}
   if(!sh){
+    var mt0=myTypes();if(mt0.length>1)h+='<div class="card confirm" style="margin-top:14px"><h3>Which route today?</h3><div class="routepick">'+mt0.map(function(t){var n=crew.routes[t].length;return '<button class="btn'+(t===eff()?' primary':'')+'" data-act="pick-route" data-v="'+esc(t)+'"><span>'+esc(t)+'</span><small>'+n+' stop'+(n===1?'':'s')+'</small></button>'}).join('')+'</div></div>';
     h+=crew.shop?'<div class="card confirm" style="margin-top:14px"><h3>'+(ui.ended?'Next event':'Ready to go?')+'</h3><p class="note" style="margin:0">Clock in at the shop as usual. Your hours come from the shop clock, not this app. When you get to your first stop, open it and tap <b>Start this site</b>.</p></div>'
       :'<div class="card confirm" style="margin-top:14px"><h3>'+(ui.ended?'Next event':'Ready to go?')+'</h3><p class="note" style="margin:0">Tap this when you get to your machine. It starts your clock.</p><button class="btn big go" data-act="clockin">On site · Clock in</button></div>';
   }
