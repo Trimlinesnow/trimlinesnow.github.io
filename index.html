@@ -801,8 +801,8 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
-var RREV='2026-12-08c';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-08.4'; // must match APP_VERSION in Code.gs
+var RREV='2026-12-08d';   // bump to make every phone reload its route lists
+var WANT_VER='2026-12-08.5'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1154,7 +1154,8 @@ function crewHeader(){
   return h;
 }
 /** Plow stops: what the route sheet says to do there (pickup salters plow some lots and plow + salt others). */
-function taskTag(s){var k=s&&s.tasks;if(!k)return '';var t=(k.cutin?'Cut-in only':'Plow')+(k.salt?' + salt':k.cutin?'':' only');return '<span class="task'+(k.salt?' salt':'')+'">'+t+'</span>'}
+function taskText(k){if(!k)return '';if(k.saltonly)return 'Salt only';if(k.walks)return k.salt?'Shovel + salt walks':'Shovel only';return (k.cutin?'Cut-in only':'Plow')+(k.salt?' + salt':k.cutin?'':' only')}
+function taskTag(s){var k=s&&s.tasks;if(!k)return '';return '<span class="task'+(k.salt||k.saltonly?' salt':'')+'">'+taskText(k)+'</span>'}
 function stopRow(s,i){
   var vs=visitsFor(s.id),done=vs.filter(function(v){return v.stop&&!isSkip(v)}),sk=vs.filter(isSkip).pop(),now=vs.filter(function(v){return !v.stop})[0],nx=(crew.shift||crew.shop)&&!now&&!done.length&&!sk?upNext():null,isNext=nx&&nx.id===s.id,locked=crew.shift&&!now&&!done.length&&!sk&&!isNext&&orderMode()==='strict';
   var pi=!now&&!done.length?plowInfo(s.id):null;
@@ -1185,7 +1186,7 @@ function crewSiteHTML(s){
   var i=crew.route.indexOf(s),vs=visitsFor(s.id),ov=openVisit(),done=vs.filter(function(v){return v.stop});
   var h=crewHeader()+'<div class="detail" style="margin-top:12px"><div><button class="back" style="display:block" data-act="back">‹ All stops</button>';
   h+='<div class="d-title"><span class="rt" style="padding:4px 8px">#'+(i+1)+'</span><h2>'+esc(s.name)+'</h2></div><p class="addr">'+esc(s.address)+'</p>'+(plowInfo(s.id)?'<p class="plowline '+plowInfo(s.id).c+'">'+esc(plowInfo(s.id).l)+'</p>':'')+(hoursNow(s)?'<div style="margin-top:6px">'+hoursChip(s)+'</div>':'');
-  if(s.tasks)h+='<div class="taskbig'+(s.tasks.salt?' salt':'')+'">'+(s.tasks.cutin?'Cut-in only (for the loader)':'Plow the lot')+(s.tasks.salt?' + <b>salt</b>':' · <b>no salt</b>')+'</div>';
+  if(s.tasks){var k=s.tasks,big=k.saltonly?'<b>Salt only</b> · no plowing':k.walks?(k.salt?'Shovel the walks + <b>salt</b> them':'<b>Shovel only</b> · no salt'):(k.cutin?'Cut-in only (for the loader)':'Plow the lot')+(k.walks?'':k.saltonly?'':(k.salt?' + <b>salt</b>':' · <b>no salt</b>'));h+='<div class="taskbig'+(k.salt||k.saltonly?' salt':'')+'">'+big+'</div>'}
   h+='<div class="actions"><a class="btn" href="'+mapsUrl(s)+'" target="_blank" rel="noopener">Directions</a><span class="cnt" style="align-self:center">'+stakeText(nK(s,'s'),nK(s,'f'))+'</span></div></div>';
   // action card
   h+='<div class="card">';
