@@ -806,7 +806,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-09.3'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-09.4'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -851,7 +851,7 @@ function equipInfo(k){for(var i=0;i<EQUIP.length;i++)if(EQUIP[i].k===k)return EQ
 var ui={rtype:'',pickRoute:false,mode:'pick',sel:null,view:'list',tool:'s',mark:null,zoom:0,confirm:false,tab:'live',q:'',ending:false,again:false};
 var data={crew:[],crewZones:[],managers:[],zones:[],ver:-1};
 var me=lsGet('snow.me',null);
-var crew={people:[],vanWith:[],covering:'',shop:false,team:null,plow:null,equip:'',helping:'',routes:{},types:[],active:'',pick:'',route:[],ver:-1,shift:null,queue:[],last:0,offline:false};
+var crew={backup:false,people:[],vanWith:[],covering:'',shop:false,team:null,plow:null,equip:'',helping:'',routes:{},types:[],active:'',pick:'',route:[],ver:-1,shift:null,queue:[],last:0,offline:false};
 var mgr={me:lsGet('snow.mgrme',null),zone:lsGet('snow.zone',''),zoneEdit:null,mgrs:null,mgrEdit:null,tempMode:null,typeEdit:null,hrsOpen:false,log:null,lg:{scope:'storm',auto:lsGet('snow.lgauto',true),kind:'note',to:''},token:lsGet('snow.mgr',null),d:null,dirty:false,editing:null,importing:null,crewEdit:null};
 var imgs={},imgWait={};
 var toastT=null,suppress=false,drag=null,pinch=null,ZMAX=10;
@@ -900,8 +900,8 @@ function photoCard(s){
 
 /* ---------- crew: local shift + queue ---------- */
 function ck(k){return 'snow.'+k+'.'+me}
-function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet('snow.rrev','')===RREV?lsGet(ck('ver'),-1):-1;lsSet('snow.rrev',RREV);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('shift'),null)?lsGet(ck('vanwith'),[]):[];applyRoute()}
-function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('round'),crew.round||0);lsSet(ck('vanwith'),crew.vanWith)}
+function loadCrew(){crew.plow=lsGet(ck('plow'),null);crew.equip=lsGet(ck('equip'),'');crew.routes=lsGet(ck('routes'),{});crew.types=lsGet(ck('types'),[]);crew.active=lsGet(ck('active'),'');crew.pick=lsGet(ck('pick'),'');crew.ver=lsGet('snow.rrev','')===RREV?lsGet(ck('ver'),-1):-1;lsSet('snow.rrev',RREV);crew.shift=lsGet(ck('shift'),null);crew.queue=lsGet(ck('queue'),[]);crew.team=lsGet(ck('team'),null);crew.shop=lsGet(ck('shop'),false);crew.people=lsGet(ck('people'),[]);crew.backup=lsGet(ck('backup'),false);crew.round=lsGet(ck('round'),0);crew.vanWith=lsGet(ck('shift'),null)?lsGet(ck('vanwith'),[]):[];applyRoute()}
+function saveCrew(){lsSet(ck('plow'),crew.plow);lsSet(ck('equip'),crew.equip);lsSet(ck('routes'),crew.routes);lsSet(ck('types'),crew.types);lsSet(ck('active'),crew.active);lsSet(ck('pick'),crew.pick);lsSet(ck('ver'),crew.ver);lsSet(ck('shift'),crew.shift);lsSet(ck('queue'),crew.queue);lsSet(ck('team'),crew.team);lsSet(ck('shop'),crew.shop);lsSet(ck('people'),crew.people);lsSet(ck('backup'),crew.backup);lsSet(ck('round'),crew.round||0);lsSet(ck('vanwith'),crew.vanWith)}
 function myTypes(){var r=crew.routes||{};var t=(crew.types||[]).filter(function(x){return r[x]&&r[x].length});Object.keys(r).forEach(function(x){if(t.indexOf(x)<0&&r[x].length)t.push(x)});return t}
 function eff(){var r=crew.routes||{};if(crew.pick&&r[crew.pick]&&r[crew.pick].length)return crew.pick;if(crew.active&&r[crew.active]&&r[crew.active].length)return crew.active;return myTypes()[0]||''}
 function applyRoute(){crew.route=(crew.routes||{})[eff()]||[]}
@@ -927,6 +927,7 @@ function syncDone(r,t0){
     if(typeof r.equip==='string')crew.equip=r.equip;
     if(typeof r.shop==='boolean')crew.shop=r.shop;
     if(r.people)crew.people=r.people;
+    if(typeof r.backup==='boolean')crew.backup=r.backup;
     if(r.shift&&!r.shift.same&&typeof r.shift['with']==='string'&&r.shift['with']&&!crew.queue.length)crew.vanWith=r.shift['with'].split(', ');
     if(typeof r.covering==='string'&&r.covering!==crew.covering){if(!first)msg=r.covering?'You are driving the '+r.covering+' route today.':'You are back on your own route.';crew.covering=r.covering}
     if(r.order)crew.order=r.order;
@@ -976,8 +977,11 @@ function hoursTable(s){
   return '<div class="card pad sec"><h3>Business hours</h3><div class="htable">'+WEEK.map(function(d){var x=H[d];return '<div class="hrow'+(d===today?' today':'')+'"><span>'+DAYS[d]+(d===today?' · today':'')+'</span><b>'+(x===null?'Closed':(!x||!x[0]||!x[1])?'<span class="note">Not set</span>':t12(x[0])+' – '+t12(x[1]))+'</b></div>'}).join('')+'</div></div>';
 }
 /** Walkway van: who's riding today. Asked before the first stop; can be changed any time. */
-function needVan(){if(crew.people.length&&!crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}).length){ui.view='list';ui.sel=null;render();window.scrollTo(0,0);toast('First tick who’s in the van today.');return true}return false}
-function vanHTML(){if(!crew.people.length)return '';var w=crew.vanWith;
+function needVan(){if(crew.backup&&!(crew.vanWith[0]||'').trim()){ui.view='list';ui.sel=null;render();window.scrollTo(0,0);toast('First type who’s driving today.');var bi=document.getElementById('bk-name');if(bi)bi.focus();return true}if(crew.people.length&&!crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}).length){ui.view='list';ui.sel=null;render();window.scrollTo(0,0);toast('First tick who’s in the van today.');return true}return false}
+function vanHTML(){
+  if(crew.backup){var dn=crew.vanWith[0]||'';if(crew.shift&&dn)return '<div class="vancard set"><b>Driving today:</b> '+esc(dn)+'</div>';
+    return '<div class="vancard'+(dn?'':' need')+'"><b>Who’s driving today?</b><div class="row" style="gap:8px"><input class="inp" id="bk-name" list="bk-names" placeholder="First and last name" value="'+esc(dn)+'" autocomplete="off" style="flex:1"><datalist id="bk-names">'+(data.crew||[]).map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><button class="btn primary" data-act="bk-save">Save</button></div></div>'}
+  if(!crew.people.length)return '';var w=crew.vanWith;
   if(crew.shift&&w.length)return '<div class="vancard set"><b>In the van today:</b> '+esc(w.join(', '))+'</div>';   // locked once the route starts (owner, Dec 8)
   return '<div class="vancard'+(w.length?'':' need')+'"><b>Who’s in the van today?</b><div class="vanpick">'+crew.people.map(function(n){var on=w.indexOf(n)>=0;return '<button class="vanp'+(on?' on':'')+'" data-act="vanp" data-v="'+esc(n)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'</div></div>'}
 function teamVis(){return crew.team&&crew.team.visits||[]}
@@ -1049,7 +1053,7 @@ function skipSite(id){
 function skipForm(s){
   return '<div class="work skipbox"><h3>Skip '+esc(s.name)+'?</h3><p class="note" style="margin:0">Pick why. The office sees it right away.</p><div class="skr">'+(showPlow()&&SKIPR.indexOf('Not plowed yet')<0?['Not plowed yet']:[]).concat(SKIPR).map(function(r){return '<button class="cbtn'+(ui.skipWhy===r?' on':'')+'" data-act="skipwhy" data-v="'+esc(r)+'">'+esc(r)+'</button>'}).join('')+'</div><input class="inp" id="sk-note" placeholder="'+(ui.skipWhy==='Other'?'Why are you skipping it? (needed)':'Anything else? (optional)')+'"><div class="row"><button class="btn ghost" data-act="skipcancel">Cancel</button><button class="btn danger" data-act="skipgo" data-id="'+s.id+'"'+(ui.skipWhy?'':' disabled')+'>Skip this site</button></div></div>';
 }
-function clockIn(quiet){gpsOn();var id=uid();crew.round=0;crew.shift={id:id,clockIn:Date.now(),visits:[]};ui.ended=null;push({type:'in',id:id,'with':crew.people.length?crew.vanWith.slice():undefined});if(quiet)return;render();toast('Clocked in at '+clock(crew.shift.clockIn)+'. Drive safe.')}
+function clockIn(quiet){gpsOn();var id=uid();crew.round=0;crew.shift={id:id,clockIn:Date.now(),visits:[]};ui.ended=null;push({type:'in',id:id,'with':crew.people.length||crew.backup?crew.vanWith.slice():undefined});if(quiet)return;render();toast('Clocked in at '+clock(crew.shift.clockIn)+'. Drive safe.')}
 function startSite(id){
   var s=siteById(id);if(!s)return;
   if(needVan())return;
@@ -1476,6 +1480,8 @@ function mgrCrewHTML(d){
     var r='<button class="lrow'+(open?' open':'')+'" data-act="lopen" data-v="'+esc(l.crew)+'" aria-expanded="'+open+'"><span class="dot '+s+'"></span><span class="lmain"><span class="lname">'+esc(l.crew)+(eqOf(l.crew)?' <small class="eqtag">'+esc(eqOf(l.crew))+'</small>':'')+(l.zone!==d.zone?' <span class="chip">from '+esc(l.zone)+'</span>':'')+(l.helping&&l.helping!==d.zone?' <span class="chip tmp">in '+esc(l.helping)+'</span>':'')+'</span><span class="lsub">'+(l.members?'<span class="tmem">'+l.members.map(function(m){return '<span class="'+(m.on?'on':'')+'">'+esc(m.name)+'</span>'}).join('')+'</span>':'')+sub+'</span></span><span class="lprog"><span>'+(l.route?esc(l.route):'No route')+'</span>'+(l.shift?'<b>'+(l.done||0)+'/'+l.total+'</b><i><u style="width:'+pct+'%"></u></i>':'<b>'+l.total+' sites</b>')+'</span></button>';
     if(open){
       r+='<div class="ldet">';
+      if(l.backup){var own=d.crew.filter(function(c){return c.zone===d.zone&&!c.routeOnly&&!/ Backup [12]$/.test(c.name)&&d.routes.some(function(r){return r.crew===c.name&&/plow/i.test(r.type)&&!/salt|walk/i.test(r.type)})});
+        r+='<div class="flabel">Which plow route today</div><div class="cgrp">'+own.map(function(c){var on=l.covers===c.name;return '<button class="cbtn'+(on?' on':'')+'" data-act="setbackup" data-c="'+esc(l.crew)+'" data-v="'+esc(c.name)+'">'+esc(c.name)+(c.equip?' <small>'+esc(c.equip)+'</small>':'')+'</button>'}).join('')+'<button class="cbtn'+(l.covers?'':' on')+'" data-act="setbackup" data-c="'+esc(l.crew)+'" data-v="">None</button></div>'+(l.shift&&l.shift['with']?'<div class="meta">Driving: <b>'+esc(l.shift['with'])+'</b></div>':'')}
       if(l.routeOnly){var dz=d.crew.filter(function(c){return c.zone===d.zone&&c.active&&!c.routeOnly&&!c.team&&!d.crew.some(function(x){return x.team===c.name})}).sort(function(a,b){return (/pickup/i.test(b.equip)?1:0)-(/pickup/i.test(a.equip)?1:0)||a.name.localeCompare(b.name)});
         r+='<div class="flabel">Who’s driving this route today</div><div class="cgrp">'+dz.map(function(c){var on=l.driver===c.name;return '<button class="cbtn'+(on?' on':'')+'" data-act="setcover" data-c="'+esc(l.crew)+'" data-v="'+esc(c.name)+'">'+esc(c.name)+(/pickup/i.test(c.equip)?'':' <small>'+esc(c.equip||'')+'</small>')+'</button>'}).join('')+'<button class="cbtn'+(l.driver?'':' on')+'" data-act="setcover" data-c="'+esc(l.crew)+'" data-v="">Nobody</button></div>'}
       r+='<div class="flabel">Route today'+(l.picked?' · <b>they switched to '+esc(l.picked)+'</b>':'')+'</div><div class="cgrp">'+d.types.filter(function(t){return routeOf(l.crew,t).length||(d.active[l.crew]||'')===t}).map(function(t){var n=routeOf(l.crew,t).length,on=(d.active[l.crew]||'')===t;return '<button class="cbtn'+(on?' on':'')+'" data-act="setactive" data-c="'+esc(l.crew)+'" data-v="'+esc(t)+'"'+(n?'':' data-empty="1"')+'>'+esc(t)+' <small>'+n+'</small></button>'}).join('')+'</div>'+(d.types.some(function(t){return routeOf(l.crew,t).length})?'':'<div class="note" style="margin:0">No sites on any of '+esc(l.crew)+'’s routes yet. Tap Edit route to add some.</div>');
@@ -1825,7 +1831,8 @@ app.addEventListener('click',function(e){
   else if(a==='switch'){if(crew.shift){toast('Clock out before switching to another name.');return}if(crew.queue.length){toast('Wait until your taps have sent before switching names.');return}lsDel('snow.tok.'+me);lsDel('snow.me');me=null;ui.mode='pick';ui.ended=null;render();refreshBoot()}   // "Not you?" signs out: their PIN is asked again next time
   else if(a==='open'){if(bid){ui.skip=null;ui.sel=bid;ui.view='detail';ui.zoom=0;ui.mark=null;ui.again=false;render();window.scrollTo(0,0)}}
   else if(a==='back'){ui.view='list';ui.sel=null;render();window.scrollTo(0,0)}
-  else if(a==='clockin')clockIn();
+  else if(a==='clockin'){if(needVan())return;clockIn()}
+  else if(a==='bk-save'){var bn=((document.getElementById('bk-name')||{}).value||'').trim();if(!bn){toast('Type your name.');return}crew.vanWith=[bn];if(crew.shift)push({type:'with',shift:crew.shift.id,'with':[bn]});else saveCrew();render();toast('Thanks, '+bn+'.')}
   else if(a==='vanp'){var w=crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}),i=w.indexOf(v);if(i>=0)w.splice(i,1);else w.push(v);crew.vanWith=crew.people.filter(function(n){return w.indexOf(n)>=0});if(crew.shift)push({type:'with',shift:crew.shift.id,'with':crew.vanWith.slice()});else saveCrew();render()}
   else if(a==='startsite')startSite(bid);
   else if(a==='skipask'){ui.skip=bid;ui.skipWhy='';render()}
@@ -1864,6 +1871,7 @@ app.addEventListener('click',function(e){
   else if(a==='tempmode'){mgr.tempMode=v==='1';render()}
   else if(a==='lopen'){ui.liveOpen=ui.liveOpen===v?null:v;ui.confirm=false;render()}
   else if(a==='ask-startstorm'){ui.confirm=ui.confirm==='startstorm'?false:'startstorm';render();var sn=document.getElementById('st-name');if(sn)sn.focus()}
+  else if(a==='setbackup'){var bc=b.getAttribute('data-c'),zb=zv();opt(function(d){d.live.forEach(function(x){if(x.crew===bc)x.covers=v})},function(){return mgrCall('mgrSetBackup',bc,v,zb)},v?bc+' is running '+v+'’s route today.':bc+' has no route.')}
   else if(a==='setcover'){var hc=b.getAttribute('data-c'),zc=zv();opt(function(d){d.live.forEach(function(x){if(x.crew===hc)x.driver=v;else if(x.driver===v&&v)x.driver=''})},function(){return mgrCall('mgrSetCover',hc,v,zc)},v?v+' is driving the '+hc+' route. Their phone switches to it.':'No one is on the '+hc+' route.')}
   else if(a==='setactive'){var wc=b.getAttribute('data-c');if(b.getAttribute('data-empty'))toast(v+' has no sites for '+wc+' yet. Add them under Routes.');var za=zv();opt(function(d){d.active[wc]=v},function(){return mgrCall('mgrSetActive',wc,v,za)},wc+' is on the '+v+' route. Their phone switches within a minute.')}
   else if(a==='sethelp'){var hc=b.getAttribute('data-c'),zh=zv();opt(function(d){d.crew.forEach(function(c){if(c.name===hc)c.helping=v});(d.live||[]).forEach(function(l){if(l.crew===hc)l.helping=v})},function(){return mgrCall('mgrHelp',hc,v,zh)},v?hc+' is helping '+v+' this event. Their phone shows it.':hc+' is back in their own zone.')}
