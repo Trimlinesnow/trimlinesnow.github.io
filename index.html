@@ -949,7 +949,7 @@ function syncDone(r,t0){
       var had=crew.shift;
       crew.team=r.team||null;
       if(!(r.shift&&r.shift.same&&had&&had.id===r.shift.id))crew.shift=r.shift?{id:r.shift.id,clockIn:r.shift.clockIn,visits:r.shift.visits}:null;
-      if(had&&!crew.shift&&!ui.ended)toast('Your shift was closed by the office.');
+      if(had&&!crew.shift&&!ui.ended&&!(ui.outAt&&Date.now()-ui.outAt<600000))toast('Your shift was closed by the office.');
     }
     saveCrew();if(crew.shift)gpsOn();if(ui.mode==='crew')render();
     if(syncAgain){syncAgain=false;sync()}else photoSync();
@@ -1108,7 +1108,9 @@ function clockOut(again){
   crew.shift=null;crew.round=0;ui.allDone=false;ui.ending=false;
   if(again){clockIn(true);var f=crew.route[0];ui.ended=null;if(f){ui.sel=f.id;ui.view='detail'}else{ui.view='list';ui.sel=null}saveCrew();render();window.scrollTo(0,0);toast('Sheet sent. Starting over'+(f?': stop 1, '+f.name:'')+'.');return}   // Start over: same van riders, new lap right away
   crew.vanWith=[];   // next route starts with nobody ticked
+  var e=ui.ended;ui.ended=null;ui.outAt=t;   // no leftover card: straight back to the clock-in page, with a short message
   gpsOff();saveCrew();ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
+  toast('\u2713 Route sent to the office \u00b7 '+dur(e.clockOut-e.clockIn)+' \u00b7 '+e.done+' of '+e.total+' sites');
 }
 
 /* ---------- crew screens ---------- */
