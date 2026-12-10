@@ -1078,8 +1078,9 @@ function finishHTML(){
     +'<p class="note">'+(all?(n===1?'Your stop':'All '+n+' stops'):done+' of '+n+' stops done')+' · '+(crew.shop?'route time ':'on the clock ')+dur(Date.now()-sh.clockIn)+'</p>'
     +(ov?'<p class="queue">You are still working at '+esc((siteById(ov.site)||{}).name||'a site')+'. Finishing will stop it too.</p>':'')
     +'<label class="fieldlbl" style="text-align:left">Note for the office (optional)<textarea class="inp" id="o-note" placeholder="e.g. office only had us do 2 sites, damage, a site you skipped and why"></textarea></label>'
-    +'<button class="btn big stop" data-act="clockout">'+(crew.shop?'Finish route and send it':'Clock out and finish')+'</button>'
-    +'<button class="btn big ghost" data-act="roundagain">Start over from stop 1</button>'
+    +'<button class="btn big stop" data-act="clockout">'+(crew.shop?'Finish route':'Clock out')+'</button>'
+    +'<button class="btn big primary" data-act="roundagain">Start over at stop 1</button>'
+    +'<p class="note" style="margin:6px 0 0">Both buttons send your route sheet to the office.'+(crew.shop?'':' Start over keeps you on the clock.')+'</p>'
     +'<button class="linkbtn" data-act="cancel-end">'+(all?'See all stops':'Back to my route')+'</button></div>';
   return h;
 }
@@ -1098,13 +1099,16 @@ function stopSite(){
   if(nx){ui.sel=nx.id;ui.view='detail';ui.zoom=0;window.scrollTo(0,0)}else{ui.view='list';ui.sel=null;ui.allDone=true;window.scrollTo(0,0)}
   render();
 }
-function clockOut(){
+function clockOut(again){
   if(!crew.shift)return;
   var note=(document.getElementById('o-note')||{}).value||'',t=Date.now();
   var ov=openVisit();if(ov){ov.stop=t;push({type:'stop',id:ov.id,t:t,svc:'',salt:'',note:'closed at clock-out'})}
   var sh=crew.shift;ui.ended={clockIn:sh.clockIn,clockOut:t,done:sh.visits.filter(function(v){return v.stop}).length,total:crew.route.length};
   push({type:'out',shift:sh.id,t:t,note:note});
-  crew.shift=null;crew.round=0;crew.vanWith=[];ui.allDone=false;   // next route starts with nobody tickedgpsOff();saveCrew();ui.ending=false;ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
+  crew.shift=null;crew.round=0;ui.allDone=false;ui.ending=false;
+  if(again){clockIn(true);var f=crew.route[0];ui.ended=null;if(f){ui.sel=f.id;ui.view='detail'}else{ui.view='list';ui.sel=null}saveCrew();render();window.scrollTo(0,0);toast('Sheet sent. Starting over'+(f?': stop 1, '+f.name:'')+'.');return}   // Start over: same van riders, new lap right away
+  crew.vanWith=[];   // next route starts with nobody ticked
+  gpsOff();saveCrew();ui.view='list';ui.sel=null;render();window.scrollTo(0,0);
 }
 
 /* ---------- crew screens ---------- */
@@ -1844,7 +1848,7 @@ app.addEventListener('click',function(e){
   else if(a==='oocancel'){ui.oo=null;ui.oowhy='';render()}
   else if(a==='saltq'){var n=document.getElementById('v-saltn');if(n){var q=b.getAttribute('data-v');n.value=String(eval0(q));workDraft()}}
   else if(a==='again'){ui.again=true;render()}
-  else if(a==='roundagain'){crew.round=Date.now();saveCrew();ui.allDone=false;ui.ending=false;var f=crew.route[0];if(f){ui.sel=f.id;ui.view='detail'}render();window.scrollTo(0,0);toast('Starting over. Stop 1: '+(f?f.name:''))}
+  else if(a==='roundagain')clockOut(true);
   else if(a==='end'){ui.ending=true;ui.allDone=false;ui.view='list';render();window.scrollTo(0,0)}
   else if(a==='cancel-end'){ui.ending=false;ui.allDone=false;render()}
   else if(a==='clockout')clockOut();
