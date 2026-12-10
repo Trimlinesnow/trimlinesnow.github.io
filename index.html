@@ -802,11 +802,14 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 /* readable on a dark-themed tablet too */
 .vancard{color:#1c2733}.vancard.set{padding:10px 14px}.vancard.set b{display:inline;margin:0}
 .install,.install b,.install small{color:#fff}
+
+.dpick{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dline .dpick{margin-left:6px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-10.2'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-10.3'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1450,8 +1453,11 @@ function logHTML(d){
   return h+'<p class="note">Everything here is also saved in the <b>Log</b> tab of your Google Sheet, and the whole event’s log comes with the end-of-event email.</p></div>';
 }
 function zonePickHTML(d){return '<div class="livegrid">'+d.zoneInfo.map(function(z){return '<div class="lc"><div class="row"><h3>'+esc(z.name)+'</h3><span style="flex:1"></span>'+(z.storm?'<span class="pill now"><i class="blink"></i>Event</span>':'<span class="pill off">No event</span>')+'</div><div class="meta">'+(z.storm?esc(z.storm.name)+' since '+clock(z.storm.start)+' · ':'')+z.onClock+' on the clock</div><div class="meta">On duty: <b>'+(z.duty?esc(z.duty):'nobody')+'</b>'+(z.managers.length?' · Managers: '+z.managers.map(esc).join(', '):'')+'</div><div class="meta">'+z.crew+' crew · '+z.sites+' sites</div><button class="btn sm" style="align-self:flex-start" data-act="pick-zone" data-v="'+esc(z.name)+'">Open '+esc(z.name)+'</button></div>'}).join('')+'</div>'}
+// pick who's on duty: the zone's managers as buttons, the one on duty lit up (owner, Dec 10)
+function dutyPick(zi,small){var ms=zi.managers||[];if(!ms.length)return '';return '<span class="dpick">'+ms.map(function(n){return '<button class="btn sm'+(zi.duty===n?' primary':' ghost')+'" data-act="duty-pick" data-v="'+esc(n)+'">'+esc(n)+(mgr.me&&mgr.me.name===n?' (you)':'')+'</button>'}).join('')+'</span>'}
 function dutyHTML(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
+  if((zi.managers||[]).length)return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+' · tap who’s on</span><span class="sp"></span>'+dutyPick(zi)+(zi.duty&&d.version>='2026-11-20.3'?'<button class="btn sm ghost" data-act="duty-off">Nobody</button>':'')+'</div>';
   return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+'</span><span class="sp"></span>'+(mine?'<span class="chip done">You</span>':'<button class="btn sm primary" data-act="duty">I’m on duty</button>')+(zi.duty&&(mine||isOwner())&&d.version>='2026-11-20.3'?'<button class="btn sm ghost" data-act="duty-off">'+(mine?'Go off duty':'Take off duty')+'</button>':'')+'</div>';
 }
 function stormOnly(d){d=d||mgr.d;return !!(d&&d.storm)&&(mgr.tempMode==null?true:mgr.tempMode)}
@@ -1474,6 +1480,7 @@ function compactStorm(d){
 }
 function dutyLine(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
+  if((zi.managers||[]).length)return '<div class="dline"><span>On duty:</span>'+dutyPick(zi)+(zi.duty&&d.version>='2026-11-20.3'?'<button class="linkbtn" data-act="duty-off">Nobody</button>':'')+'</div>';
   return '<div class="dline"><span>On duty: <b>'+(zi.duty?esc(zi.duty):'nobody')+'</b>'+(mine?' (you)':'')+'</span>'+(mine?'':'<button class="linkbtn" data-act="duty">I’m on duty</button>')+(zi.duty&&(mine||isOwner())&&d.version>='2026-11-20.3'?'<button class="linkbtn" data-act="duty-off">'+(mine?'Go off duty':'Take '+esc(zi.duty)+' off duty')+'</button>':'')+'</div>';
 }
 function mgrCrewHTML(d){
@@ -1922,6 +1929,7 @@ app.addEventListener('click',function(e){
   else if(a==='addgo'){var ai=Object.keys(ui.addSel||{});if(!ai.length)return;ui.rcrew=ui.addTo;doMove(ai,ui.addTo,null,ai.length+' site'+(ai.length===1?'':'s')+' added to '+ui.addTo+'’s route.')}
   else if(a==='pick-zone'){setZone(v)}
   else if(a==='duty-off'){var zo=zv();opt(function(d){zinfo(d).duty=''},function(){return mgrCall('mgrDuty',zo,zo,true)},'Nobody is on duty for '+zo+' now. Its route emails go to the owner.')}
+  else if(a==='duty-pick'){var zp=zv(),who=v;opt(function(d){zinfo(d).duty=who},function(){return mgrCall('mgrDuty',zp,zp,false,who)},who+' is on duty for '+zp+'. Route emails and printouts go to '+(mgr.me&&mgr.me.name===who?'you':who)+'.')}
   else if(a==='duty'){var zd=zv();opt(function(d){zinfo(d).duty=mgr.me.name},function(){return mgrCall('mgrDuty',zd,zd)},'You are on duty for '+zd+'. Its route emails and printouts come to you.')}
   else if(a==='zn-add'){mgr.zoneEdit=mgr.zoneEdit||mgr.d.zones.map(function(z){return {old:z,name:z}});mgr.zoneEdit.push({old:'',name:''});render()}
   else if(a==='zn-del'){mgr.zoneEdit=mgr.zoneEdit||mgr.d.zones.map(function(z){return {old:z,name:z}});mgr.zoneEdit.splice(+v,1);render()}
