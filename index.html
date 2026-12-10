@@ -809,7 +809,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-10.3'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-10.4'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1722,6 +1722,7 @@ function crewSetHTML(d){
   h+='<div class="row" style="margin-top:12px"><input class="inp" id="s-pin" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN" style="max-width:180px"><button class="btn sm" data-act="save-pin">Change my PIN</button></div></div>';
   if(!isOwner())return h+'<div class="sec"><h3>Crew link</h3><p class="note" style="margin:0">Text your crew the same web address you used to open this page. They pick their name the first time.</p></div></div>';
   // owner only
+  h+='<div class="sec"><h3>Office TV</h3><p class="note" style="margin:0 0 8px">A view-only live board for a TV in the office: <b>trimlinesnow.github.io/office.html</b>. Open it on the TV, enter the Office PIN once, and it stays signed in. It can’t change anything. Changing the PIN signs every TV out.</p><div class="row"><input class="inp" id="s-opin" type="password" inputmode="numeric" maxlength="8" placeholder="Office PIN" style="max-width:180px"><button class="btn sm" data-act="save-opin">Set Office PIN</button></div></div>';
   h+='<div class="sec"><h3>Payroll and billing</h3><p class="note" style="margin:0 0 8px">Both are kept up to date in the Google Sheet (Payroll and Billing tabs). Last week’s payroll is emailed to you every Monday morning and last month’s billing on the 1st. Send one now:</p><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="report" data-k="payroll" data-v="this">Payroll · this week</button><button class="btn sm" data-act="report" data-k="payroll" data-v="last">Payroll · last week</button><button class="btn sm" data-act="report" data-k="billing" data-v="this">Billing · this month</button><button class="btn sm" data-act="report" data-k="billing" data-v="last">Billing · last month</button></div></div>';
   var od=d.order||{};
   h+='<div class="sec"><h3>Stop order</h3><p class="note" style="margin:0 0 8px">How strictly crews must follow their route order, for each route type.</p><div class="form">'+d.types.map(function(t,i){var v=od[t]||'strict';return '<label>'+esc(t)+'<select class="inp" id="ord-'+i+'" data-ord="'+esc(t)+'"><option value="strict"'+(v==='strict'?' selected':'')+'>In order (skip needs a reason)</option><option value="ask"'+(v==='ask'?' selected':'')+'>Any order, but say why</option><option value="any"'+(v==='any'?' selected':'')+'>Any order</option></select></label>'}).join('')+'</div><div class="row" style="margin-top:8px"><button class="btn sm primary" data-act="ord-save">Save stop order</button></div></div>';
@@ -1977,6 +1978,7 @@ app.addEventListener('click',function(e){
   else if(a==='save-wx'){var code=(document.getElementById('s-wx')||{}).value||'';mgrCall('mgrSetStation',code).then(function(w){toast(w)},function(e){toast(e.message)})}
   else if(a==='save-email'){var em=(document.getElementById('s-email')||{}).value;mgrCall('mgrMyEmail',em).then(function(){mgr.d.myEmail=em;toast('When you are on duty, emails go to '+em+'.')},function(e){toast('Could not save: '+e.message)})}
   else if(a==='test-email'){mgrCall('mgrTestEmail').then(function(to){toast('Test email sent to '+to+'.')},function(e){toast('Could not send: '+e.message)})}
+  else if(a==='save-opin'){var op=(document.getElementById('s-opin')||{}).value;if(!/^\d{4,8}$/.test(op)){toast('PIN must be 4 to 8 digits.');return}mgrCall('mgrSetOfficePin',op).then(function(){toast('Office PIN set. Open trimlinesnow.github.io/office.html on the TV.');document.getElementById('s-opin').value=''},function(e){toast('Could not set it: '+e.message)})}
   else if(a==='save-pin'){var np=(document.getElementById('s-pin')||{}).value;if(!/^\d{4,8}$/.test(np)){toast('PIN must be 4 to 8 digits.');return}mgrCall('mgrMyPin',np).then(function(){toast('PIN changed.');document.getElementById('s-pin').value=''},function(e){toast('Could not change PIN: '+e.message)})}
 });
 app.addEventListener('input',function(e){
