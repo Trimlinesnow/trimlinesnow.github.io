@@ -1457,7 +1457,7 @@ function zonePickHTML(d){return '<div class="livegrid">'+d.zoneInfo.map(function
 function dutyPick(zi,small){var ms=zi.managers||[];if(!ms.length)return '';return '<span class="dpick">'+ms.map(function(n){return '<button class="btn sm'+(zi.duty===n?' primary':' ghost')+'" data-act="duty-pick" data-v="'+esc(n)+'">'+esc(n)+(mgr.me&&mgr.me.name===n?' (you)':'')+'</button>'}).join('')+'</span>'}
 function dutyHTML(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
-  if((zi.managers||[]).length)return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+' · tap who’s on</span><span class="sp"></span>'+dutyPick(zi)+(zi.duty&&d.version>='2026-11-20.3'?'<button class="btn sm ghost" data-act="duty-off">Nobody</button>':'')+'</div>';
+  if((zi.managers||[]).length)return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+' · tap who’s on</span><span class="sp"></span>'+dutyPick(zi)+'</div>';   // someone is always on duty: no "Nobody" (owner, Dec 10)
   return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+'</span><span class="sp"></span>'+(mine?'<span class="chip done">You</span>':'<button class="btn sm primary" data-act="duty">I’m on duty</button>')+(zi.duty&&(mine||isOwner())&&d.version>='2026-11-20.3'?'<button class="btn sm ghost" data-act="duty-off">'+(mine?'Go off duty':'Take off duty')+'</button>':'')+'</div>';
 }
 function stormOnly(d){d=d||mgr.d;return !!(d&&d.storm)&&(mgr.tempMode==null?true:mgr.tempMode)}
@@ -1480,7 +1480,7 @@ function compactStorm(d){
 }
 function dutyLine(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
-  if((zi.managers||[]).length)return '<div class="dline"><span>On duty:</span>'+dutyPick(zi)+(zi.duty&&d.version>='2026-11-20.3'?'<button class="linkbtn" data-act="duty-off">Nobody</button>':'')+'</div>';
+  if((zi.managers||[]).length)return '<div class="dline"><span>On duty:</span>'+dutyPick(zi)+'</div>';
   return '<div class="dline"><span>On duty: <b>'+(zi.duty?esc(zi.duty):'nobody')+'</b>'+(mine?' (you)':'')+'</span>'+(mine?'':'<button class="linkbtn" data-act="duty">I’m on duty</button>')+(zi.duty&&(mine||isOwner())&&d.version>='2026-11-20.3'?'<button class="linkbtn" data-act="duty-off">'+(mine?'Go off duty':'Take '+esc(zi.duty)+' off duty')+'</button>':'')+'</div>';
 }
 function mgrCrewHTML(d){
