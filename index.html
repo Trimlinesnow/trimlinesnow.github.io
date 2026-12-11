@@ -827,7 +827,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-11.3'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-11.4'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -986,15 +986,18 @@ function pickRoute(t){
 }
 var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],WEEK=[1,2,3,4,5,6,0];
 function mm(x){var p=String(x).split(':');return (+p[0])*60+(+p[1]||0)}
-function t12(x){var p=String(x).split(':'),h=+p[0],m=p[1]||'00';return (h%12||12)+(m!=='00'?':'+m:'')+(h<12?' AM':' PM')}
-function hoursNow(s,now){
-  var H=s&&s.hours;if(!H)return null;now=now||new Date();var d=now.getDay(),x=H[d];
+function t12(x){var p=String(x).split(':'),h=+p[0],m=p[1]||'00';if(h===24||(h===23&&m==='59'))return 'midnight';return (h%12||12)+(m!=='00'?':'+m:'')+(h<12?' AM':' PM')}
+function hoursNow(s,now){   // handles late-night closings like 10 AM–3 AM (open past midnight) (Dec 11)
+  var H=s&&s.hours;if(!H)return null;now=now||new Date();var d=now.getDay(),x=H[d],y=H[(d+6)%7],m=now.getHours()*60+now.getMinutes();
+  if(y&&y[0]&&y[1]&&mm(y[1])<=mm(y[0])&&m<mm(y[1]))return {c:'open',t:'Open until '+t12(y[1])};   // still open from last night
   if(x===undefined)return null;if(x===null)return {c:'closed',t:'Closed today ('+DAYS[d]+')'};if(!x[0]||!x[1])return null;
-  var m=now.getHours()*60+now.getMinutes();
+  if(x[0]==='00:00'&&(x[1]==='23:59'||x[1]==='24:00'))return {c:'open',t:'Open 24 hours'};
+  var late=mm(x[1])<=mm(x[0]);
   if(m<mm(x[0]))return {c:'soon',t:'Opens '+t12(x[0])+' today'};
-  if(m<mm(x[1]))return {c:'open',t:'Open until '+t12(x[1])};
+  if(late||m<mm(x[1]))return {c:'open',t:'Open until '+t12(x[1])};
   return {c:'closed',t:'Closed now · open '+t12(x[0])+'–'+t12(x[1])};
 }
+window.__hoursNow=hoursNow;   // for the test kit
 function hoursChip(s){var h=hoursNow(s);return h?'<span class="chip hrs-'+h.c+'">'+esc(h.t)+'</span>':''}
 function hoursTable(s){
   var H=s.hours;if(!H)return '';var today=new Date().getDay();
