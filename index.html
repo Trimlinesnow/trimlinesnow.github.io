@@ -828,6 +828,13 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .gate .gi{font-size:26px;line-height:1}.gate b{font-size:13px;letter-spacing:.14em}.gate .gt{font-weight:700;font-size:17px;line-height:1.3;margin-top:2px}
 .gate .gc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.gate .gc span{font:800 26px/1 var(--mono,ui-monospace,monospace);background:#111;color:#ffcf3a;border-radius:10px;padding:8px 12px;letter-spacing:.08em}
 .gtag{display:inline-block;margin:4px 6px 0 0;padding:2px 8px;border-radius:7px;background:#ffcf3a;color:#111;font-weight:800;font-size:12px}
+
+/* Do not plow area (owner, Dec 11): purple, cross-hatched */
+.zone.n{border-color:#B44DFF;background:repeating-linear-gradient(45deg,rgb(180 77 255 / .38) 0 6px,rgb(180 77 255 / .12) 6px 12px)}
+.zone.n .zl{background:#B44DFF;color:#fff}
+.mk.n{background:#B44DFF;color:#fff;border-radius:2px}
+.swatch.n{border-color:#B44DFF;background:rgb(180 77 255 / .35)}
+.dot.n{background:#B44DFF;border-radius:2px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
@@ -864,7 +871,7 @@ function mins(ms){return Math.max(0,Math.round(ms/60000))+' min'}
 function tick(ms){var s=Math.max(0,Math.floor(ms/1000));var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+('0'+m).slice(-2):m)+':'+('0'+x).slice(-2)}
 
 var app=document.getElementById('app');
-var KIND={s:'Wood stake',f:'Fiberglass stake',h:'Hazard area',p:'Snow pile area'};
+var KIND={s:'Wood stake',f:'Fiberglass stake',h:'Hazard area',p:'Snow pile area',n:'Do not plow area'};
 var SVC=['Plowed lot','Shoveled walks','Salted lot','Salted walks'];
 /* what each kind of equipment does: the services it can tick, and which are ticked to start */
 var EQUIP=[
@@ -889,7 +896,7 @@ function toast(t){var old=document.getElementById('toast');if(old)old.remove();v
 /* ---------- photo + marks (shared by crew view and manager editor) ---------- */
 function nK(s,k){return (s.marks||[]).filter(function(m){return m.k===k}).length}
 function stakeText(w,f){if(!w&&!f)return 'No stakes';var a=[];if(w)a.push(w+' wood');if(f)a.push(f+' fiberglass');return a.join(' · ')}
-function numbered(s){var c={s:0,f:0};return (s.marks||[]).map(function(m){if(m.k==='s'||m.k==='f'){c[m.k]++;return {m:m,lab:String(c[m.k]),title:KIND[m.k]+' '+c[m.k]}}return {m:m,lab:m.k==='h'?'!':'P',title:KIND[m.k]}})}
+function numbered(s){var c={s:0,f:0};return (s.marks||[]).map(function(m){if(m.k==='s'||m.k==='f'){c[m.k]++;return {m:m,lab:String(c[m.k]),title:KIND[m.k]+' '+c[m.k]}}return {m:m,lab:m.k==='h'?'!':m.k==='n'?'✕':'P',title:KIND[m.k]}})}
 function editing(){return ui.mode==='mgr'&&ui.tab==='sites'}
 function showing(s){return (ui.mode==='crew'&&ui.sel===s.id)||(ui.mode==='mgr'&&mgr.editing&&mgr.editing.id===s.id)}
 function loadImg(s){
@@ -910,19 +917,19 @@ function photoHTML(s){
     if(!ed)return '<div class="drop"><strong>No photo for this site yet</strong></div>';
     return '<div class="drop" id="drop"><strong>Add a satellite screenshot</strong><ol><li>Open the address in Google Maps and switch to <b>Satellite</b>.</li><li>Zoom out until the whole lot, every driveway and the walkways fit on screen.</li><li>Take a screenshot and add it here. On a computer you can also paste it with Ctrl+V.</li></ol><label class="btn primary" for="f-img">Choose screenshot</label><input class="file" type="file" id="f-img" accept="image/*"></div>';
   }
-  var all=numbered(s),zl={h:'Hazard',p:'Snow'};
+  var all=numbered(s),zl={h:'Hazard',p:'Snow',n:'Do not plow'};
   var zones=all.filter(function(o){return o.m.w!=null}).map(function(o){var m=o.m,on=m.id===ui.mark;return '<div class="zone '+m.k+(on?' on':'')+'" data-mark="'+m.id+'" role="button" tabindex="0" style="left:'+(m.x*100).toFixed(2)+'%;top:'+(m.y*100).toFixed(2)+'%;width:'+(m.w*100).toFixed(2)+'%;height:'+(m.h*100).toFixed(2)+'%" title="'+esc(o.title+(m.note?': '+m.note:''))+'"><span class="zl">'+zl[m.k]+'</span>'+(ed&&on?'<span class="handle" data-handle="'+m.id+'" aria-label="Resize"></span>':'')+'</div>'}).join('');
   var pins=zones+all.filter(function(o){return o.m.w==null}).map(function(o){var m=o.m;return '<button class="mk '+m.k+(m.id===ui.mark?' on':'')+'" data-mark="'+m.id+'" style="left:'+(m.x*100).toFixed(2)+'%;top:'+(m.y*100).toFixed(2)+'%" aria-label="'+esc(o.title)+'" title="'+esc(o.title+(m.note?': '+m.note:''))+'"><span>'+o.lab+'</span></button>'}).join('');
-  return '<div class="photo-scroll'+(zf()<=1?' fit':'')+'"><div style="width:calc('+(zf()*100)+'% * var(--fit,1))" class="photo-inner'+(zf()>=3?' big':'')+(ed&&(ui.tool==='h'||ui.tool==='p')?' drawing':'')+'" id="photo"><img src="'+src+'" data-pid="'+esc(s.photo||'')+'" alt="Satellite view of '+esc(s.name)+'" draggable="false">'+pins+'</div></div>';
+  return '<div class="photo-scroll'+(zf()<=1?' fit':'')+'"><div style="width:calc('+(zf()*100)+'% * var(--fit,1))" class="photo-inner'+(zf()>=3?' big':'')+(ed&&(/^[hpn]$/.test(ui.tool))?' drawing':'')+'" id="photo"><img src="'+src+'" data-pid="'+esc(s.photo||'')+'" alt="Satellite view of '+esc(s.name)+'" draggable="false">'+pins+'</div></div>';
 }
 function toolsHTML(s){
   if(!editing()||!srcOf(s))return '';
   var t=function(k,l){return '<button data-act="tool" data-v="'+k+'" aria-pressed="'+(ui.tool===k)+'">'+l+'</button>'};
-  return '<div class="tools"><span class="lbl">'+(ui.tool==='h'||ui.tool==='p'?'Drag on the photo to outline the area':'Tap the photo to place a stake')+'</span><div class="seg" role="group" aria-label="Mark type">'+t('s','Wood (lot)')+t('f','Fiberglass (walk)')+t('h','Hazard area')+t('p','Snow area')+'</div><button class="btn sm ghost" data-act="undo"'+((s.marks||[]).length?'':' disabled')+'>Undo last</button>'+(ui.mark?'<button class="btn sm danger" data-act="del-mark" data-id="'+ui.mark+'">Remove selected</button>':'<span class="note" style="margin:0">Tap a mark to select it, drag to move it.</span>')+'</div>';
+  return '<div class="tools"><span class="lbl">'+(/^[hpn]$/.test(ui.tool)?'Drag on the photo to outline the area':'Tap the photo to place a stake')+'</span><div class="seg" role="group" aria-label="Mark type">'+t('s','Wood (lot)')+t('f','Fiberglass (walk)')+t('h','Hazard area')+t('p','Snow area')+t('n','Do not plow')+'</div><button class="btn sm ghost" data-act="undo"'+((s.marks||[]).length?'':' disabled')+'>Undo last</button>'+(ui.mark?'<button class="btn sm danger" data-act="del-mark" data-id="'+ui.mark+'">Remove selected</button>':'<span class="note" style="margin:0">Tap a mark to select it, drag to move it.</span>')+'</div>';
 }
 function photoCard(s){
   var h='<div class="card">'+toolsHTML(s)+photoHTML(s);
-  if(srcOf(s))h+='<div class="photo-foot"><div class="legend"><span><i class="dot s"></i>Wood stake (lot)</span><span><i class="dot f"></i>Fiberglass stake (walk)</span><span><i class="dot h"></i>Hazard</span><span><i class="dot p"></i>Snow pile</span></div><div class="zoombar"><button class="btn sm" data-act="zoom" data-v="out" aria-label="Zoom out">−</button><span class="zv" id="zv">'+zf().toFixed(1).replace(/\.0$/,'')+'×</span><button class="btn sm" data-act="zoom" data-v="in" aria-label="Zoom in">+</button><button class="btn sm" data-act="zoom" data-v="fit">Fit</button></div></div>';
+  if(srcOf(s))h+='<div class="photo-foot"><div class="legend"><span><i class="dot s"></i>Wood stake (lot)</span><span><i class="dot f"></i>Fiberglass stake (walk)</span><span><i class="dot h"></i>Hazard</span><span><i class="dot p"></i>Snow pile</span><span><i class="dot n"></i>Do not plow</span></div><div class="zoombar"><button class="btn sm" data-act="zoom" data-v="out" aria-label="Zoom out">−</button><span class="zv" id="zv">'+zf().toFixed(1).replace(/\.0$/,'')+'×</span><button class="btn sm" data-act="zoom" data-v="in" aria-label="Zoom in">+</button><button class="btn sm" data-act="zoom" data-v="fit">Fit</button></div></div>';
   return h+'</div>';
 }
 
@@ -1886,7 +1893,7 @@ app.addEventListener('click',function(e){
   if(suppress&&e.target.closest('.photo-scroll')){suppress=false;return}
   if(mkEl){var id=mkEl.getAttribute('data-mark');ui.mark=ui.mark===id?null:id;render();return}
   var photo=e.target.closest('#photo');
-  if(photo&&editing()&&(ui.tool==='h'||ui.tool==='p'))return;
+  if(photo&&editing()&&(/^[hpn]$/.test(ui.tool)))return;
   if(photo&&editing()){var s0=mgr.editing;var r=photo.getBoundingClientRect();var x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;var m={id:uid(),k:ui.tool,x:+x.toFixed(4),y:+y.toFixed(4),note:''};s0.marks=s0.marks||[];s0.marks.push(m);ui.mark=m.id;mgr.dirty=true;render();return}
   var b=e.target.closest('[data-act]');if(!b)return;
   var a=b.getAttribute('data-act'),v=b.getAttribute('data-v'),bid=b.getAttribute('data-id');
@@ -2107,7 +2114,7 @@ app.addEventListener('pointerdown',function(e){
   var r=photo.getBoundingClientRect(),p=frac(e,r),hd=e.target.closest('[data-handle]'),mk=e.target.closest('[data-mark]');
   if(hd){drag={mode:'size',m:findMark(hd.getAttribute('data-handle')),el:hd.parentNode,r:r,sx:e.clientX,sy:e.clientY,moved:false}}
   else if(mk){var m2=findMark(mk.getAttribute('data-mark'));drag={mode:'move',m:m2,el:mk,r:r,sx:e.clientX,sy:e.clientY,ox:m2.x,oy:m2.y,px:p.x,py:p.y,moved:false}}
-  else if(ui.tool==='h'||ui.tool==='p'){var el=document.createElement('div');el.className='zone '+ui.tool+' draft';photo.appendChild(el);drag={mode:'draw',el:el,r:r,sx:e.clientX,sy:e.clientY,px:p.x,py:p.y,moved:false}}
+  else if(/^[hpn]$/.test(ui.tool)){var el=document.createElement('div');el.className='zone '+ui.tool+' draft';photo.appendChild(el);drag={mode:'draw',el:el,r:r,sx:e.clientX,sy:e.clientY,px:p.x,py:p.y,moved:false}}
   else return;
   e.preventDefault();try{(drag.mode==='draw'?photo:drag.el).setPointerCapture(e.pointerId)}catch(err){}
 });
