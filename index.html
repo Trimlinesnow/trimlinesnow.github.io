@@ -823,11 +823,16 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .refill{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 14px;border-radius:12px;background:#111;color:#fff;border:2px solid #ffcf3a;font-size:15px}
 .refill>span:first-child{font-size:22px}.refill .note{color:#ffcf3a}
 .refill.big{margin:12px 0 0;font-size:16px;line-height:1.35}
+
+.gate{display:flex;gap:12px;align-items:flex-start;margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#ffcf3a;color:#111;border:2px solid #111}
+.gate .gi{font-size:26px;line-height:1}.gate b{font-size:13px;letter-spacing:.14em}.gate .gt{font-weight:700;font-size:17px;line-height:1.3;margin-top:2px}
+.gate .gc{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.gate .gc span{font:800 26px/1 var(--mono,ui-monospace,monospace);background:#111;color:#ffcf3a;border-radius:10px;padding:8px 12px;letter-spacing:.08em}
+.gtag{display:inline-block;margin:4px 6px 0 0;padding:2px 8px;border-radius:7px;background:#ffcf3a;color:#111;font-weight:800;font-size:12px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-11.4'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-11.5'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1207,13 +1212,18 @@ function taskText(k){if(!k)return '';if(k.saltonly)return 'Salt only';if(k.walks
 // on loader and regular plow routes it's useless, so it's left off (owner, Dec 10)
 function showTask(s){var k=s&&s.tasks;if(!k)return false;if(k.saltonly||k.walks||k.cutin||k.salt)return true;return (crew.route||[]).some(function(x){return x.tasks&&x.tasks.salt})}
 function taskTag(s){var k=s&&s.tasks;if(!showTask(s))return '';return '<span class="task'+(k.salt||k.saltonly?' salt':'')+'">'+taskText(k)+'</span>'}
+// gate info pulled from the site notes, e.g. "(gate padlock: 9476)" -> "Padlock: 9476" (owner, Dec 11)
+function gateOf(s){var n=String(s&&s.notes||''),out=[],re=/\((\d+\s+)?gate\b([^()]*(?:\([^()]*\)[^()]*)*)\)/ig,m;
+  while((m=re.exec(n))){var t=((m[1]?m[1]+'gate':'gate')+m[2]).replace(/\s+/g,' ').trim();t=t.charAt(0).toUpperCase()+t.slice(1);if(out.indexOf(t)<0)out.push(t)}
+  return out.length?out.join(' · '):''}
+function gateCodes(g){var c=[],re=/(?:code|padlock)\s*:?\s*([0-9#*]{3,})/ig,m;while((m=re.exec(g)))if(c.indexOf(m[1])<0)c.push(m[1]);return c}
 function stopRow(s,i){
   var vs=visitsFor(s.id),done=vs.filter(function(v){return v.stop&&!isSkip(v)}),sk=vs.filter(isSkip).pop(),now=vs.filter(function(v){return !v.stop})[0],nx=(crew.shift||crew.shop)&&!now&&!done.length&&!sk?upNext():null,isNext=nx&&nx.id===s.id,locked=crew.shift&&!now&&!done.length&&!sk&&!isNext&&orderMode()==='strict';
   var pi=!now&&!done.length?plowInfo(s.id):null;
   var chip=now?'<span class="pill now"><i class="blink"></i>Working</span>':(done.length?'<span class="chip done">Done '+mins(done.reduce(function(a,v){return a+(v.stop-v.start)},0))+'</span>':sk?'<span class="chip skip">Skipped</span>':isNext&&!openVisit()?'<span class="chip next">Up next</span>':'');
   var hc=(now||done.length||sk)?'':hoursChip(s);
   var fill=s.refill?'<div class="refill"><span>⛽</span><b>Back to the shop · fill up the truck</b><span class="note" style="margin:0">then on to #'+(i+1)+'</span></div>':'';   // black line on the route sheet (owner, Dec 11)
-  return fill+'<button class="stop'+(now?' now':done.length?' done':sk?' skipped':isNext?' upnext':locked?' locked':'')+'" data-act="open" data-id="'+s.id+'"><span class="rt">'+(i+1)+'</span><span style="min-width:0"><span class="nm">'+esc(s.name)+'</span>'+taskTag(s)+'<span class="ad">'+esc(s.address)+'</span></span><span class="rgt">'+chip+(pi?'<span class="chip '+pi.c+'">'+esc(pi.t)+'</span>':'')+hc+'</span></button>';
+  return fill+'<button class="stop'+(now?' now':done.length?' done':sk?' skipped':isNext?' upnext':locked?' locked':'')+'" data-act="open" data-id="'+s.id+'"><span class="rt">'+(i+1)+'</span><span style="min-width:0"><span class="nm">'+esc(s.name)+'</span>'+taskTag(s)+(gateOf(s)?'<span class="gtag">🔑 '+(gateCodes(gateOf(s)).length?'Gate · '+esc(gateCodes(gateOf(s)).join(' / ')):'Gate')+'</span>':'')+'<span class="ad">'+esc(s.address)+'</span></span><span class="rgt">'+chip+(pi?'<span class="chip '+pi.c+'">'+esc(pi.t)+'</span>':'')+hc+'</span></button>';
 }
 function crewListHTML(){
   var h=crewHeader(),sh=crew.shift;
@@ -1238,6 +1248,7 @@ function crewSiteHTML(s){
   var i=crew.route.indexOf(s),vs=visitsFor(s.id),ov=openVisit(),done=vs.filter(function(v){return v.stop});
   var h=crewHeader()+'<div class="detail" style="margin-top:12px"><div><button class="back" style="display:block" data-act="back">‹ All stops</button>';
   h+='<div class="d-title"><span class="rt" style="padding:4px 8px">#'+(i+1)+'</span><h2>'+esc(s.name)+'</h2></div><p class="addr">'+esc(s.address)+'</p>'+(plowInfo(s.id)?'<p class="plowline '+plowInfo(s.id).c+'">'+esc(plowInfo(s.id).l)+'</p>':'')+(hoursNow(s)?'<div style="margin-top:6px">'+hoursChip(s)+'</div>':'');
+  var gt=gateOf(s);if(gt){var gc=gateCodes(gt);h+='<div class="gate"><span class="gi">🔑</span><div><b>GATE</b><div class="gt">'+esc(gt)+'</div>'+(gc.length?'<div class="gc">'+gc.map(function(c){return '<span>'+esc(c)+'</span>'}).join('')+'</div>':'')+'</div></div>'}
   if(s.refill){var vsr=visitsFor(s.id);if(!vsr.length)h+='<div class="refill big"><span>⛽</span><div><b>Fill up first</b><br>Go back to the shop and fill the truck before this stop.</div></div>'}
   if(showTask(s)){var k=s.tasks,big=k.saltonly?'<b>Salt only</b> · no plowing':k.walks?(k.salt?'Shovel the walks + <b>salt</b> them':'<b>Shovel only</b> · no salt'):(k.cutin?'Cut-in only (for the loader)':'Plow the lot')+(k.walks?'':k.saltonly?'':(k.salt?' + <b>salt</b>':' · <b>no salt</b>'));h+='<div class="taskbig'+(k.salt||k.saltonly?' salt':'')+'">'+big+'</div>'}
   h+='<div class="actions"><a class="btn" href="'+mapsUrl(s)+'"'+(/^https/.test(mapsUrl(s))?' target="_blank" rel="noopener"':'')+'>Directions</a><span class="cnt" style="align-self:center">'+stakeText(nK(s,'s'),nK(s,'f'))+'</span></div></div>';
