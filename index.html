@@ -814,11 +814,16 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .plist .nm{flex:1;min-width:140px;font-weight:700}.plist .nm small{font-weight:500;opacity:.75}
 .plist .why{flex-basis:100%;padding-left:30px;font-size:13px;opacity:.75}
 .plist .use{display:flex;align-items:center;gap:6px;font-size:14px}
+
+.bags{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--line,#2a3442);border-radius:14px}
+.bags.need{border-color:#e5484d;box-shadow:0 0 0 3px rgba(229,72,77,.2)}
+.bagrow{display:flex;align-items:center;gap:14px}.bagrow b{min-width:42px;text-align:center;font-size:26px}
+.bagb{width:56px;height:56px;padding:0;font-size:30px;line-height:1;border-radius:14px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-11.1'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-11.2'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -922,7 +927,8 @@ function applyRoute(){crew.route=(crew.routes||{})[eff()]||[]}
 function push(op){op.opId=uid();op.t=op.t||Date.now();op.sk=skew();crew.queue.push(op);saveCrew();sync()}
 var syncing=false,syncAgain=false;
 /** Keeps what the crew typed on the work card when the screen redraws. */
-function workDraft(){var ov=openVisit();if(!ov)return;ui.wd={id:ov.id,svc:[].slice.call(app.querySelectorAll('[data-svc]:checked')).map(function(x){return x.value}),sn:(document.getElementById('v-saltn')||{}).value||'',su:(document.getElementById('v-saltu')||{}).value||'',note:(document.getElementById('v-note')||{}).value||''}}
+function bagTxt(n){return (n%1?(n>=1?Math.floor(n)+'½':'½'):String(n))}
+function workDraft(){var ov=openVisit();if(!ov)return;var keep=ui.wd&&ui.wd.id===ov.id?ui.wd.bags||0:0;ui.wd={bags:keep,id:ov.id,svc:[].slice.call(app.querySelectorAll('[data-svc]:checked')).map(function(x){return x.value}),sn:(document.getElementById('v-saltn')||{}).value||'',su:(document.getElementById('v-saltu')||{}).value||'',note:(document.getElementById('v-note')||{}).value||''}}
 function skew(){var s=+lsGet('snow.skew',0)||0;return Math.abs(s)<5000?0:s}
 function sync(){
   if(!me)return;
@@ -1103,9 +1109,9 @@ function stopSite(){
   if(/plow/i.test(eff())&&!/salt|walk/i.test(eff())&&!app.querySelector('[data-svc]:checked')){toast('Tick what you did first (Plowed lot).');var c=app.querySelector('.checks');if(c){c.classList.add('need');c.scrollIntoView({block:'center'})}return}
   if(!crew.shift&&crew.shop)clockIn(true);   // finishing a teammate's stop starts this person's route too
   var svc=[].slice.call(app.querySelectorAll('[data-svc]:checked')).map(function(x){return x.value}).join(', ');
-  var sn=((document.getElementById('v-saltn')||{}).value||'').trim(),su=(document.getElementById('v-saltu')||{}).value||'';
-  var salt=sn&&+eval0(sn)>0?sn+' '+(+eval0(sn)===1?su.replace(/s$/,''):su):'',note=((document.getElementById('v-note')||{}).value||'').trim();
-  if(su)lsSet('snow.saltu',su);
+  var bags=ui.wd&&ui.wd.id===v.id?ui.wd.bags||0:0,note=((document.getElementById('v-note')||{}).value||'').trim();
+  if(/walk/i.test(eff())&&/Salted walks/.test(svc)&&!bags){ui.bagNeed=1;render();toast('How many bags of calcium? Tap + first.');var bq=app.querySelector('.bags');if(bq)bq.scrollIntoView({block:'center'});return}
+  ui.bagNeed=0;var salt=/Salted walks/.test(svc)&&bags?bags+(bags===1?' bag':' bags'):'';
   v.stop=Date.now();v.svc=svc;v.salt=salt;v.note=note;ui.wd=null;
   push({type:'stop',id:v.id,t:v.stop,svc:svc,salt:salt,note:note,gps:here()});
   var nx=nextStop(),s=siteById(v.site);
@@ -1237,7 +1243,8 @@ function crewSiteHTML(s){
     if(/plow/i.test(eff())&&!/salt|walk/i.test(eff()))on=[];   // plow routes: nothing ticked, they tick what they did (owner, Dec 8)
     var wd=ui.wd&&ui.wd.id===ov.id?ui.wd:null;if(wd&&wd.svc)on=wd.svc;
     h+='<div class="checks">'+does.map(function(x){var k=SVC.indexOf(x);return '<label><input type="checkbox" data-svc value="'+x+'" id="svc'+k+'"'+(on.indexOf(x)>=0?' checked':'')+'>'+x+'</label>'}).join('')+'</div>';
-    // (no salt amount: Trimline has no way to measure it, Dec 4 2026)
+    // walkway crews: bags of calcium, asked only when Salted walks is ticked; half bags allowed (owner, Dec 11)
+    if(/walk/i.test(eff())&&on.indexOf('Salted walks')>=0){var bg=wd&&wd.bags||0;h+='<div class="bags'+(ui.bagNeed?' need':'')+'"><span class="fieldlbl" style="margin:0">Bags of calcium used</span><div class="bagrow"><button class="btn bagb" data-act="bags" data-v="-0.5" aria-label="Less">−</button><b id="v-bags">'+(bg?bagTxt(bg):'0')+'</b><button class="btn bagb" data-act="bags" data-v="0.5" aria-label="More">+</button></div></div>'}
     h+='<label class="fieldlbl">Note (optional)<input class="inp" id="v-note" placeholder="e.g. car parked in the lot, broken curb" value="'+esc(wd&&wd.note||'')+'"></label>';
     var np=PHQ.filter(function(p){return p.v===ov.id}).length+((ov.photos)||0);
     h+='<div class="row"><label class="btn sm ghost photobtn">📷 '+(np?'Add another photo':'Add a photo (optional)')+'<input type="file" accept="image/*" capture="environment" id="v-photo" hidden></label>'+(np?'<span class="note" style="margin:0">'+np+' photo'+(np>1?'s':'')+' added</span>':'')+'</div>';
@@ -1640,7 +1647,7 @@ function fixHTML(d){
     x+='<div class="fxrow"><label>Clock in<input type="datetime-local" class="inp" id="fsi-'+sh.id+'" value="'+dtl(sh.clockIn)+'"></label><label>Clock out<input type="datetime-local" class="inp" id="fso-'+sh.id+'" value="'+dtl(sh.clockOut)+'"></label></div><div class="row"><button class="btn sm" data-act="shiftsave" data-id="'+sh.id+'">Save shift times</button></div>';
     x+='<div class="fxvis">'+sh.visits.map(function(v){
       var sk=/^Skipped/.test(v.services);
-      if(f.edit===v.id)return '<div class="fxv on"><b>'+esc(v.site)+'</b><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="fvs-'+v.id+'" value="'+dtl(v.start)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fve-'+v.id+'" value="'+dtl(v.stop)+'"></label></div>'+(sk?'<p class="note" style="margin:0">'+esc(v.services)+'</p>':svcBoxes('fvc-'+v.id+'-',v.services))+'<label class="fieldlbl">Salt<input class="inp" id="fvl-'+v.id+'" value="'+esc(v.salt)+'"></label><div class="row"><button class="btn sm primary" data-act="fixsave" data-id="'+v.id+'"'+(sk?' data-skip="1"':'')+'>Save</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button><span style="flex:1"></span><button class="btn sm danger'+(ui.confirm==='fxd:'+v.id?' armed':'')+'" data-act="fixdel" data-id="'+v.id+'">'+(ui.confirm==='fxd:'+v.id?'Tap again to remove':'Remove stop')+'</button></div></div>';
+      if(f.edit===v.id)return '<div class="fxv on"><b>'+esc(v.site)+'</b><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="fvs-'+v.id+'" value="'+dtl(v.start)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fve-'+v.id+'" value="'+dtl(v.stop)+'"></label></div>'+(sk?'<p class="note" style="margin:0">'+esc(v.services)+'</p>':svcBoxes('fvc-'+v.id+'-',v.services))+''+(/walk/i.test(v.route||'')?'<label class="fieldlbl">Calcium bags<input class="inp" type="number" min="0" step="0.5" inputmode="decimal" id="fvl-'+v.id+'" value="'+(parseFloat(v.salt)||'')+'"></label>':'')+'<div class="row"><button class="btn sm primary" data-act="fixsave" data-id="'+v.id+'"'+(sk?' data-skip="1"':'')+'>Save</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button><span style="flex:1"></span><button class="btn sm danger'+(ui.confirm==='fxd:'+v.id?' armed':'')+'" data-act="fixdel" data-id="'+v.id+'">'+(ui.confirm==='fxd:'+v.id?'Tap again to remove':'Remove stop')+'</button></div></div>';
       return '<button class="fxv" data-act="fixedit" data-id="'+v.id+'"><span><b>'+esc(v.site)+'</b><small>'+clock(v.start)+'–'+(v.stop?clock(v.stop):'open')+' · '+esc(v.services||'—')+(v.salt?' · '+esc(v.salt):'')+'</small></span><span class="fxe">Edit</span></button>';
     }).join('')+'</div>';
     if(f.edit==='add:'+sh.id)x+='<div class="fxv on"><b>Add a missed stop</b><select class="inp" id="fas-'+sh.id+'"><option value="">Pick the site…</option>'+f.d.sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+' · '+esc(s.address)+'</option>'}).join('')+'</select><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="faa-'+sh.id+'" value="'+dtl(sh.clockIn)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fab-'+sh.id+'" value="'+dtl(sh.clockIn+20*60000)+'"></label></div>'+svcBoxes('fac-'+sh.id+'-','Plowed lot')+'<label class="fieldlbl">Salt<input class="inp" id="fal-'+sh.id+'"></label><div class="row"><button class="btn sm primary" data-act="fixadd" data-id="'+sh.id+'">Add stop</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button></div></div>';
@@ -1932,7 +1939,7 @@ app.addEventListener('click',function(e){
   else if(a==='fixedit'){mgr.fix.edit=bid;ui.confirm=false;render()}
   else if(a==='fixcancel'){mgr.fix.edit=null;ui.confirm=false;render()}
   else if(a==='fixaddopen'){mgr.fix.edit='add:'+bid;render()}
-  else if(a==='fixsave'){var ch={kind:'visit-edit',id:bid,start:tval('fvs-'+bid),stop:tval('fve-'+bid),salt:(document.getElementById('fvl-'+bid)||{}).value||''};if(!b.getAttribute('data-skip'))ch.services=svcRead('fvc-'+bid+'-');fixDo(ch)}
+  else if(a==='fixsave'){var ch={kind:'visit-edit',id:bid,start:tval('fvs-'+bid),stop:tval('fve-'+bid),salt:(function(){var e=document.getElementById('fvl-'+bid);if(!e)return null;var n=parseFloat(e.value)||0;return n>0?n+(n===1?' bag':' bags'):''})()};if(!b.getAttribute('data-skip'))ch.services=svcRead('fvc-'+bid+'-');fixDo(ch)}
   else if(a==='fixdel'){if(ui.confirm!=='fxd:'+bid){ui.confirm='fxd:'+bid;render();return}fixDo({kind:'visit-delete',id:bid},'Stop removed. Logged as a fix.')}
   else if(a==='fixadd'){var site=(document.getElementById('fas-'+bid)||{}).value;if(!site){toast('Pick the site.');return}fixDo({kind:'visit-add',shiftId:bid,siteId:site,start:tval('faa-'+bid),stop:tval('fab-'+bid),services:svcRead('fac-'+bid+'-'),salt:(document.getElementById('fal-'+bid)||{}).value||''},'Stop added. Logged as a fix.')}
   else if(a==='shiftsave'){fixDo({kind:'shift-edit',id:bid,clockIn:tval('fsi-'+bid),clockOut:tval('fso-'+bid)})}
@@ -2003,6 +2010,7 @@ app.addEventListener('click',function(e){
   else if(a==='save-wx'){var code=(document.getElementById('s-wx')||{}).value||'';mgrCall('mgrSetStation',code).then(function(w){toast(w)},function(e){toast(e.message)})}
   else if(a==='save-email'){var em=(document.getElementById('s-email')||{}).value;mgrCall('mgrMyEmail',em).then(function(){mgr.d.myEmail=em;toast('When you are on duty, emails go to '+em+'.')},function(e){toast('Could not save: '+e.message)})}
   else if(a==='test-email'){mgrCall('mgrTestEmail').then(function(to){toast('Test email sent to '+to+'.')},function(e){toast('Could not send: '+e.message)})}
+  else if(a==='bags'){workDraft();if(ui.wd){ui.wd.bags=Math.max(0,Math.min(40,(ui.wd.bags||0)+(+v)));ui.bagNeed=0;render()}}
   else if(a==='plist-check'){ui.plistText=(document.getElementById('s-plist')||{}).value||'';if(!ui.plistText.trim()){toast('Paste the list first.');return}toast('Checking…');mgrCall('mgrPinsFromList',ui.plistText,false).then(function(r){ui.plist=r;ui.plistUse={};render()},function(e){toast('Could not check it: '+e.message)})}
   else if(a==='plist-use'){ui.plistUse=ui.plistUse||{};ui.plistUse[v]=!ui.plistUse[v];render()}
   else if(a==='plist-clear'){ui.plist=null;ui.plistText='';ui.plistUse={};render()}
@@ -2025,7 +2033,7 @@ app.addEventListener('input',function(e){
 app.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='v-photo'){addProof(t.files&&t.files[0]);t.value='';return}
-  if(t.id==='v-saltu'||t.hasAttribute('data-svc')){workDraft();if(t.id==='v-saltu')render();return}
+  if(t.id==='v-saltu'||t.hasAttribute('data-svc')){workDraft();if(t.id==='v-saltu'||t.value==='Salted walks')render();return}
   if(t.hasAttribute('data-assign')){var id=t.getAttribute('data-assign'),to=t.value,T=ui.rtype,tm=mgr.tempMode,za=zv();var s=msiteById(id);opt(function(){localMove([id],to,null,T,tm)},function(){return mgrCall('mgrAssign',id,to,null,T,tm,za)},to?(s?s.name:'Site')+' is on '+to+'’s '+T+' route.':(s?s.name:'Site')+' is off the '+T+' route.');return}
   if(t.hasAttribute('data-zonesel')){setZone(t.value);return}
   if(t.hasAttribute('data-help')){var hw=t.getAttribute('data-help'),hz=t.value,zh2=zv();opt(function(d){d.crew.forEach(function(c){if(c.name===hw)c.helping=hz});(d.live||[]).forEach(function(l){if(l.crew===hw)l.helping=hz})},function(){return mgrCall('mgrHelp',hw,hz,zh2)},hz?hw+' is helping '+hz+' this event. Their phone shows it.':hw+' is back in their own zone.');return}
