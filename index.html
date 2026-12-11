@@ -1212,7 +1212,7 @@ function taskText(k){if(!k)return '';if(k.saltonly)return 'Salt only';if(k.walks
 // on loader and regular plow routes it's useless, so it's left off (owner, Dec 10)
 function showTask(s){var k=s&&s.tasks;if(!k)return false;if(k.saltonly||k.walks||k.cutin||k.salt)return true;return (crew.route||[]).some(function(x){return x.tasks&&x.tasks.salt})}
 function taskTag(s){var k=s&&s.tasks;if(!showTask(s))return '';return '<span class="task'+(k.salt||k.saltonly?' salt':'')+'">'+taskText(k)+'</span>'}
-// gate info pulled from the site notes, e.g. "(gate padlock: 9476)" -> "Padlock: 9476" (owner, Dec 11)
+// gate info pulled from the site notes, e.g. "(gate padlock: 1234)" -> "Padlock: 1234" (owner, Dec 11)
 function gateOf(s){var n=String(s&&s.notes||''),out=[],re=/\((\d+\s+)?gate\b([^()]*(?:\([^()]*\)[^()]*)*)\)/ig,m;
   while((m=re.exec(n))){var t=((m[1]?m[1]+'gate':'gate')+m[2]).replace(/\s+/g,' ').trim();t=t.charAt(0).toUpperCase()+t.slice(1);if(out.indexOf(t)<0)out.push(t)}
   return out.length?out.join(' · '):''}
