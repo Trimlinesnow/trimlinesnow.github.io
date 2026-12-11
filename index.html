@@ -805,11 +805,20 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 
 .dpick{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .dline .dpick{margin-left:6px}
+
+.plist{margin-top:10px;border:1px solid var(--line,#2a3442);border-radius:12px;overflow:hidden}
+.plist .pl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;border-top:1px solid var(--line,#2a3442);font-size:15px}
+.plist .pl:first-child{border-top:0}
+.plist .ic{width:20px;text-align:center;font-weight:800}
+.plist .ok .ic{color:#3cc47c}.plist .check .ic{color:#e0a800}.plist .none .ic{color:#e5484d}.plist .skip,.plist .bad{opacity:.6}
+.plist .nm{flex:1;min-width:140px;font-weight:700}.plist .nm small{font-weight:500;opacity:.75}
+.plist .why{flex-basis:100%;padding-left:30px;font-size:13px;opacity:.75}
+.plist .use{display:flex;align-items:center;gap:6px;font-size:14px}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-10.4'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-11.1'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1454,6 +1463,21 @@ function logHTML(d){
 }
 function zonePickHTML(d){return '<div class="livegrid">'+d.zoneInfo.map(function(z){return '<div class="lc"><div class="row"><h3>'+esc(z.name)+'</h3><span style="flex:1"></span>'+(z.storm?'<span class="pill now"><i class="blink"></i>Event</span>':'<span class="pill off">No event</span>')+'</div><div class="meta">'+(z.storm?esc(z.storm.name)+' since '+clock(z.storm.start)+' · ':'')+z.onClock+' on the clock</div><div class="meta">On duty: <b>'+(z.duty?esc(z.duty):'nobody')+'</b>'+(z.managers.length?' · Managers: '+z.managers.map(esc).join(', '):'')+'</div><div class="meta">'+z.crew+' crew · '+z.sites+' sites</div><button class="btn sm" style="align-self:flex-start" data-act="pick-zone" data-v="'+esc(z.name)+'">Open '+esc(z.name)+'</button></div>'}).join('')+'</div>'}
 // pick who's on duty: the zone's managers as buttons, the one on duty lit up (owner, Dec 10)
+// Set PINs from a pasted list (owner, Dec 11): paste Last / First / PIN columns from a spreadsheet, check, then save
+function pinListHTML(){
+  var r=ui.plist,h='<div class="sec"><h3>Set PINs from a list</h3><p class="note" style="margin:0 0 8px">Copy three columns from your spreadsheet (<b>last name, first name, PIN</b>), paste them here and tap <b>Check list</b>. Nothing is saved until you tap Save.</p>'
+    +'<textarea class="inp" id="s-plist" rows="6" placeholder="Ashline&#9;Josiah&#9;1234" style="font-family:var(--mono,monospace)">'+esc(ui.plistText||'')+'</textarea>'
+    +'<div class="row" style="margin-top:8px"><button class="btn sm" data-act="plist-check">Check list</button>'+(r?'<button class="btn sm ghost" data-act="plist-clear">Clear</button>':'')+'</div>';
+  if(r){
+    var ic={ok:'✓',check:'?',none:'✕',skip:'–',bad:'–'},n=r.rows.filter(function(x){return x.status==='ok'}).length+r.rows.filter(function(x){return x.status==='check'&&(ui.plistUse||{})[x.name]}).length;
+    h+='<div class="plist">'+r.rows.map(function(x){return '<div class="pl '+x.status+'"><span class="ic">'+ic[x.status]+'</span><span class="nm">'+esc(x.first+' '+x.last)+(x.name&&x.status!=='ok'?' <small>→ '+esc(x.name)+'</small>':'')+'</span>'
+      +(x.status==='check'?'<label class="use"><input type="checkbox" data-act="plist-use" data-v="'+esc(x.name)+'"'+((ui.plistUse||{})[x.name]?' checked':'')+'> Use</label>':'')
+      +(x.why?'<span class="why">'+esc(x.why)+'</span>':'')+'</div>'}).join('')+'</div>';
+    if(r.missing&&r.missing.length)h+='<p class="note" style="margin:8px 0 0">In the app but not in your list (their PIN won’t change): '+esc(r.missing.join(', '))+'</p>';
+    h+='<button class="btn" data-act="plist-save" style="margin-top:10px"'+(n?'':' disabled')+'>Save '+n+' PIN'+(n===1?'':'s')+'</button>';
+  }
+  return h+'</div>';
+}
 function dutyPick(zi,small){var ms=zi.managers||[];if(!ms.length)return '';return '<span class="dpick">'+ms.map(function(n){return '<button class="btn sm'+(zi.duty===n?' primary':' ghost')+'" data-act="duty-pick" data-v="'+esc(n)+'">'+esc(n)+(mgr.me&&mgr.me.name===n?' (you)':'')+'</button>'}).join('')+'</span>'}
 function dutyHTML(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
@@ -1722,6 +1746,7 @@ function crewSetHTML(d){
   h+='<div class="row" style="margin-top:12px"><input class="inp" id="s-pin" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN" style="max-width:180px"><button class="btn sm" data-act="save-pin">Change my PIN</button></div></div>';
   if(!isOwner())return h+'<div class="sec"><h3>Crew link</h3><p class="note" style="margin:0">Text your crew the same web address you used to open this page. They pick their name the first time.</p></div></div>';
   // owner only
+  h+=pinListHTML();
   h+='<div class="sec"><h3>Office TV</h3><p class="note" style="margin:0 0 8px">A view-only live board for a TV in the office: <b>trimlinesnow.github.io/office.html</b>. Open it on the TV, enter the Office PIN once, and it stays signed in. It can’t change anything. Changing the PIN signs every TV out.</p><div class="row"><input class="inp" id="s-opin" type="password" inputmode="numeric" maxlength="8" placeholder="Office PIN" style="max-width:180px"><button class="btn sm" data-act="save-opin">Set Office PIN</button></div></div>';
   h+='<div class="sec"><h3>Payroll and billing</h3><p class="note" style="margin:0 0 8px">Both are kept up to date in the Google Sheet (Payroll and Billing tabs). Last week’s payroll is emailed to you every Monday morning and last month’s billing on the 1st. Send one now:</p><div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn sm" data-act="report" data-k="payroll" data-v="this">Payroll · this week</button><button class="btn sm" data-act="report" data-k="payroll" data-v="last">Payroll · last week</button><button class="btn sm" data-act="report" data-k="billing" data-v="this">Billing · this month</button><button class="btn sm" data-act="report" data-k="billing" data-v="last">Billing · last month</button></div></div>';
   var od=d.order||{};
@@ -1978,6 +2003,10 @@ app.addEventListener('click',function(e){
   else if(a==='save-wx'){var code=(document.getElementById('s-wx')||{}).value||'';mgrCall('mgrSetStation',code).then(function(w){toast(w)},function(e){toast(e.message)})}
   else if(a==='save-email'){var em=(document.getElementById('s-email')||{}).value;mgrCall('mgrMyEmail',em).then(function(){mgr.d.myEmail=em;toast('When you are on duty, emails go to '+em+'.')},function(e){toast('Could not save: '+e.message)})}
   else if(a==='test-email'){mgrCall('mgrTestEmail').then(function(to){toast('Test email sent to '+to+'.')},function(e){toast('Could not send: '+e.message)})}
+  else if(a==='plist-check'){ui.plistText=(document.getElementById('s-plist')||{}).value||'';if(!ui.plistText.trim()){toast('Paste the list first.');return}toast('Checking…');mgrCall('mgrPinsFromList',ui.plistText,false).then(function(r){ui.plist=r;ui.plistUse={};render()},function(e){toast('Could not check it: '+e.message)})}
+  else if(a==='plist-use'){ui.plistUse=ui.plistUse||{};ui.plistUse[v]=!ui.plistUse[v];render()}
+  else if(a==='plist-clear'){ui.plist=null;ui.plistText='';ui.plistUse={};render()}
+  else if(a==='plist-save'){var use=Object.keys(ui.plistUse||{}).filter(function(k){return ui.plistUse[k]});toast('Saving…');mgrCall('mgrPinsFromList',ui.plistText,true,use).then(function(r){toast('Saved '+r.saved.length+' PINs.');ui.plist=null;ui.plistText='';ui.plistUse={};render()},function(e){toast('Could not save: '+e.message)})}
   else if(a==='save-opin'){var op=(document.getElementById('s-opin')||{}).value;if(!/^\d{4,8}$/.test(op)){toast('PIN must be 4 to 8 digits.');return}mgrCall('mgrSetOfficePin',op).then(function(){toast('Office PIN set. Open trimlinesnow.github.io/office.html on the TV.');document.getElementById('s-opin').value=''},function(e){toast('Could not set it: '+e.message)})}
   else if(a==='save-pin'){var np=(document.getElementById('s-pin')||{}).value;if(!/^\d{4,8}$/.test(np)){toast('PIN must be 4 to 8 digits.');return}mgrCall('mgrMyPin',np).then(function(){toast('PIN changed.');document.getElementById('s-pin').value=''},function(e){toast('Could not change PIN: '+e.message)})}
 });
