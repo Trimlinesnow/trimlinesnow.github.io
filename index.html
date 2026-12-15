@@ -862,7 +862,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-15.4'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-15.5'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1466,7 +1466,7 @@ function stormHTML(d){
   if(st){
     var on=people(d).filter(function(l){return l.shift}).length;
     h+='<div class="row"><h3>'+esc(st.name)+'</h3><span style="flex:1"></span><span class="pill now"><i class="blink"></i>Event running</span></div><div class="meta">Started '+new Date(st.start).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})+' at '+clock(st.start)+' · '+dur(Date.now()-st.start)+' · '+on+' on the clock now</div>';
-    h+=ui.confirm==='endstorm'?'<p style="margin:0">End the event?'+(on?' <b>'+on+' still clocked in</b> will be clocked out now.':'')+' Each person’s printout is made and emailed to you.</p><div class="row"><button class="btn sm ghost" data-act="cancel-x">Cancel</button><button class="btn sm danger armed" data-act="end-storm">End event and make printouts</button></div>':'<button class="btn primary" style="align-self:flex-start" data-act="ask-endstorm">End event</button><p class="note" style="margin:0">Crew can clock in and out as many times as they need. Their printout covers the whole event.</p>';
+    h+='<p class="note" style="margin:0">Ends by itself 2 hours after the last person finishes. Stops moved just this time go back once both routes are done.</p>';
   }
   h+='</div>';
   if(!st)h='';   // no event: nothing to show (Dec 15: events start when the first person clocks in)
@@ -1562,7 +1562,7 @@ function dutyHTML(d){
   if((zi.managers||[]).length)return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+' · tap who’s on</span><span class="sp"></span>'+dutyPick(zi)+'</div>';   // someone is always on duty: no "Nobody" (owner, Dec 10)
   return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+'</span><span class="sp"></span>'+(mine?'<span class="chip done">You</span>':'<button class="btn sm primary" data-act="duty">I’m on duty</button>')+(zi.duty&&(mine||isOwner())&&d.version>='2026-11-20.3'?'<button class="btn sm ghost" data-act="duty-off">'+(mine?'Go off duty':'Take off duty')+'</button>':'')+'</div>';
 }
-function stormOnly(d){d=d||mgr.d;return !!(d&&d.storm)&&(mgr.tempMode==null?true:mgr.tempMode)}
+function stormOnly(d){d=d||mgr.d;return mgr.tempMode==null?!!(d&&d.storm):!!mgr.tempMode}   // Dec 15: 'just this time' works with or without an event
 function eqOf(n){var c=(mgr.d&&mgr.d.crew||[]).filter(function(x){return x.name===n})[0];return c?c.equip||'':''}
 /** Walkway teams: the team card carries the route progress, each member row carries their own clock. */
 function isMem(l,d){return !!(l.team&&d.live.some(function(x){return x.crew===l.team}))}
@@ -1576,8 +1576,7 @@ function compactStorm(d){
   var st=d.storm;
   if(!st)return '';   // Dec 15: no 'No snow event running' bar; the first clock-in starts the event
   var on=people(d).filter(function(l){return l.shift}).length;
-  var h='<div class="sbar"><i class="blink"></i><div class="sbtx"><b>'+esc(st.name)+'</b><span>'+dur(Date.now()-st.start)+' · '+on+' on the clock</span></div><button class="btn sm" data-act="ask-endstorm">End</button></div>';
-  if(ui.confirm==='endstorm')h+='<div class="lc" style="background:var(--surface)"><p style="margin:0">End '+esc(st.name)+'?'+(on?' <b>'+on+' still clocked in</b> will be clocked out now.':'')+' Each person’s printout is made and emailed.</p><div class="row"><button class="btn sm ghost" data-act="cancel-x">Cancel</button><button class="btn sm danger armed" data-act="end-storm">End event</button></div></div>';
+  var h='<div class="sbar"><i class="blink"></i><div class="sbtx"><b>'+esc(st.name)+'</b><span>'+dur(Date.now()-st.start)+' · '+on+' on the clock</span></div></div>';
   return h;
 }
 function dutyLine(d){
@@ -1665,7 +1664,7 @@ function tshort(t){return TSHORT[t]||t}
 function routesHTML(d){
   var byId={};d.sites.forEach(function(x){byId[x.id]=x});
   var h='<div class="panel">';
-  if(d.storm)h+='<div class="tempbar"><span>Moves are</span><div class="seg"><button data-act="tempmode" data-v="1" aria-pressed="'+stormOnly(d)+'">This event only</button><button data-act="tempmode" data-v="0" aria-pressed="'+!stormOnly(d)+'">Permanent</button></div></div>';
+  h+='<div class="tempbar"><span>Moves are</span><div class="seg"><button data-act="tempmode" data-v="1" aria-pressed="'+stormOnly(d)+'">Just this time</button><button data-act="tempmode" data-v="0" aria-pressed="'+!stormOnly(d)+'">Permanent</button></div></div>';
   var rank={now:0,on:1,off:2},ti=function(t){var k=d.types.indexOf(t);return k<0?99:k};
   var cards=[],seen={},onAny={};
   d.routes.forEach(function(r){if(byId[r.site])onAny[r.site]=1;var k=r.crew+'\u0001'+r.type;if(!seen[k]&&d.crew.some(function(c){return c.name===r.crew})){seen[k]=1;cards.push({g:r.crew,t:r.type})}});
@@ -1736,7 +1735,7 @@ function sheetHTML(d){
   if(!ui.sheet||!d)return '';
   if(ui.sheet==='fix')return '<div class="scrim" data-act="sheetclose"></div><div class="sheet fix" role="dialog" aria-modal="true">'+fixHTML(d)+'</div>';
   var T=rtype(d),h='<div class="scrim" data-act="sheetclose"></div><div class="sheet" role="dialog" aria-modal="true">';
-  var temp=d.storm?'<div class="tempbar"><span>Moves are</span><div class="seg"><button data-act="tempmode" data-v="1" aria-pressed="'+stormOnly(d)+'">This event only</button><button data-act="tempmode" data-v="0" aria-pressed="'+!stormOnly(d)+'">Permanent</button></div></div>':'';
+  var temp=true?'<div class="tempbar"><span>Moves are</span><div class="seg"><button data-act="tempmode" data-v="1" aria-pressed="'+stormOnly(d)+'">Just this time</button><button data-act="tempmode" data-v="0" aria-pressed="'+!stormOnly(d)+'">Permanent</button></div></div>':'';
   if(ui.sheet==='move'){
     var ids=selIds(),from={};ids.forEach(function(id){var r=d.routes.filter(function(x){return x.type===T&&x.site===id})[0];from[r?r.crew:'']=1});
     var names=d.crew.map(function(c){return c.name});
