@@ -1213,7 +1213,6 @@ function pickHTML(){
     var groups=(data.zones||[]).concat(['']);
     groups.forEach(function(z){var ns=data.crew.filter(function(n,i){return (data.crewZones[i]||'')===z}),ms=mg.filter(function(m){return (m.zone||'')===z});if(!ns.length&&!ms.length)return;
       h+=(groups.length>1&&data.zones.length>1?'<p class="zlabel">'+(z?esc(z):'No zone')+'</p>':'')+'<div class="names">'+ms.map(function(m){return '<button class="mgrname" data-act="iam-mgr" data-v="'+esc(m.name)+'"><span>'+esc(m.name)+'</span><small>Manager</small></button>'}).join('')+ns.map(function(n){return '<button data-act="iam" data-v="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div>'});
-    h+='<p class="note">Pick your name once. This phone will remember you.</p>';
   }
   return h+'<button class="linkbtn small" data-act="owner-in">Owner sign-in</button></div>';
 }
