@@ -862,7 +862,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-15.3'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-15.4'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1246,7 +1246,7 @@ function taskTag(s){var k=s&&s.tasks;if(!showTask(s))return '';return '<span cla
 function gateOf(s){var n=String(s&&s.notes||''),out=[],re=/\((\d+\s+)?gate\b([^()]*(?:\([^()]*\)[^()]*)*)\)/ig,m;
   while((m=re.exec(n))){var t=((m[1]?m[1]+'gate':'gate')+m[2]).replace(/\s+/g,' ').trim();t=t.charAt(0).toUpperCase()+t.slice(1);if(out.indexOf(t)<0)out.push(t)}
   return out.length?out.join(' · '):''}
-function gateCodes(g){var c=[],re=/(?:code|padlock)\s*:?\s*([0-9#*]{3,})/ig,m;while((m=re.exec(g)))if(c.indexOf(m[1])<0)c.push(m[1]);return c}
+function gateCodes(g){var c=[],re=/\b(codes?|padlock|in|out|arms up)\s*:?\s*([0-9#*]{3,})/ig,m;while((m=re.exec(g))){var l=m[1].toLowerCase(),v=/^(in|out|arms up)$/.test(l)?l.charAt(0).toUpperCase()+l.slice(1)+' '+m[2]:m[2];if(c.indexOf(v)<0)c.push(v)}return c}
 function stopRow(s,i){
   var vs=visitsFor(s.id),done=vs.filter(function(v){return v.stop&&!isSkip(v)}),sk=vs.filter(isSkip).pop(),now=vs.filter(function(v){return !v.stop})[0],nx=(crew.shift||crew.shop)&&!now&&!done.length&&!sk?upNext():null,isNext=nx&&nx.id===s.id,locked=crew.shift&&!now&&!done.length&&!sk&&!isNext&&orderMode()==='strict';
   var pi=!now&&!done.length?plowInfo(s.id):null;
