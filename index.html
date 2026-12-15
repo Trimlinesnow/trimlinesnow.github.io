@@ -862,7 +862,7 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-15.5'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-15.6'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1724,7 +1724,7 @@ function fixHTML(d){
     }).join('')+'</div>';
     if(f.edit==='add:'+sh.id)x+='<div class="fxv on"><b>Add a missed stop</b><select class="inp" id="fas-'+sh.id+'"><option value="">Pick the site…</option>'+f.d.sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+' · '+esc(s.address)+'</option>'}).join('')+'</select><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="faa-'+sh.id+'" value="'+dtl(sh.clockIn)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fab-'+sh.id+'" value="'+dtl(sh.clockIn+20*60000)+'"></label></div>'+svcBoxes('fac-'+sh.id+'-','Plowed lot')+'<label class="fieldlbl">Salt<input class="inp" id="fal-'+sh.id+'"></label><div class="row"><button class="btn sm primary" data-act="fixadd" data-id="'+sh.id+'">Add stop</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button></div></div>';
     else x+='<button class="btn sm" data-act="fixaddopen" data-id="'+sh.id+'">+ Add a missed stop</button>';
-    x+='<details class="fxmore"><summary>Wrong person or not a real shift?</summary><div class="row"><select class="inp" id="fmv-'+sh.id+'" style="flex:1"><option value="">It was really…</option>'+crewNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm" data-act="shiftmove" data-id="'+sh.id+'">Move shift</button></div><button class="btn sm danger'+(ui.confirm==='fsd:'+sh.id?' armed':'')+'" data-act="shiftdel" data-id="'+sh.id+'">'+(ui.confirm==='fsd:'+sh.id?'Tap again to delete this shift and its stops':'Delete this shift')+'</button></details>';
+    x+='<details class="fxmore"><summary>Wrong person, or a test run to delete?</summary><div class="row"><select class="inp" id="fmv-'+sh.id+'" style="flex:1"><option value="">It was really…</option>'+crewNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm" data-act="shiftmove" data-id="'+sh.id+'">Move shift</button></div><button class="btn sm danger'+(ui.confirm==='fsd:'+sh.id?' armed':'')+'" data-act="shiftdel" data-id="'+sh.id+'">'+(ui.confirm==='fsd:'+sh.id?'Tap again: deletes this run, its stops and its log lines':'Delete this run')+'</button></details>';
     return x+'</div>';
   }).join('');
   return h;
@@ -2015,7 +2015,7 @@ app.addEventListener('click',function(e){
   else if(a==='fixdel'){if(ui.confirm!=='fxd:'+bid){ui.confirm='fxd:'+bid;render();return}fixDo({kind:'visit-delete',id:bid},'Stop removed. Logged as a fix.')}
   else if(a==='fixadd'){var site=(document.getElementById('fas-'+bid)||{}).value;if(!site){toast('Pick the site.');return}fixDo({kind:'visit-add',shiftId:bid,siteId:site,start:tval('faa-'+bid),stop:tval('fab-'+bid),services:svcRead('fac-'+bid+'-'),salt:(document.getElementById('fal-'+bid)||{}).value||''},'Stop added. Logged as a fix.')}
   else if(a==='shiftsave'){fixDo({kind:'shift-edit',id:bid,clockIn:tval('fsi-'+bid),clockOut:tval('fso-'+bid)})}
-  else if(a==='shiftdel'){if(ui.confirm!=='fsd:'+bid){ui.confirm='fsd:'+bid;render();return}fixDo({kind:'shift-delete',id:bid},'Shift deleted. Logged as a fix.')}
+  else if(a==='shiftdel'){if(ui.confirm!=='fsd:'+bid){ui.confirm='fsd:'+bid;render();return}fixDo({kind:'shift-delete',id:bid},'Run deleted.')}
   else if(a==='visitmove'){var vto=(document.getElementById('fvm-'+bid)||{}).value;if(!vto){toast('Pick who really did it.');return}fixDo({kind:'visit-move',id:bid,to:vto},'Stop moved to '+vto+'. Logged as a fix.')}
   else if(a==='shiftwith'){var wb=document.getElementById('fwb-'+bid),wv;if(wb)wv=wb.value.trim();else wv=[].slice.call(document.querySelectorAll('[id^="fwp-'+bid+'-"]')).filter(function(e){return e.checked}).map(function(e){return e.value}).join(', ');if(!wv){toast(wb?'Type who drove.':'Tick who was in the van.');return}fixDo({kind:'shift-with',id:bid,'with':wv},'Saved. Logged as a fix.')}
   else if(a==='shiftmove'){var to=(document.getElementById('fmv-'+bid)||{}).value;if(!to){toast('Pick who it really was.');return}fixDo({kind:'shift-move',id:bid,to:to},'Shift moved to '+to+'. Logged as a fix.')}
