@@ -858,6 +858,17 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .lgc .chips{justify-content:flex-start;width:100%}.chip,.qb{text-transform:none;letter-spacing:0}.lgf .chips{justify-content:flex-start}
 
 .fxwith{display:flex;flex-direction:column;gap:6px;margin:8px 0;padding:8px 10px;border:1px dashed var(--line,#2a3442);border-radius:10px}
+
+/* Dec 17: Fix screen polish; site notes Save bar sits above the phone tab bar */
+.fxsaving{margin-left:auto;margin-right:8px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--line);color:var(--muted)}
+.fxv.hl{outline:2px solid var(--go,#2a7);outline-offset:-2px;background:color-mix(in srgb,var(--go,#2a7) 12%,var(--surface))}
+.fxask{border:2px solid var(--ink);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.toast.tbtn{display:flex;align-items:center;gap:14px;pointer-events:auto;z-index:60}
+.toast.tbtn button{background:none;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:6px 4px;cursor:pointer}
+@media (max-width:899px){
+  .mgrmode .bar.mbar{bottom:calc(64px + env(safe-area-inset-bottom));z-index:31;padding-bottom:10px}
+  .app.mgrmode:has(.mbar){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
@@ -1711,7 +1722,10 @@ function tval(id){var e=document.getElementById(id);return e&&e.value?new Date(e
 function svcBoxes(pre,cur){return '<div class="fxsvc">'+SVC.map(function(x,k){return '<label><input type="checkbox" id="'+pre+k+'" value="'+x+'"'+(new RegExp(x,'i').test(cur||'')?' checked':'')+'>'+x+'</label>'}).join('')+'</div>'}
 function svcRead(pre){return SVC.filter(function(x,k){var e=document.getElementById(pre+k);return e&&e.checked}).join(', ')}
 function fixHTML(d){
-  var f=mgr.fix,h='<div class="shead"><b>Fix · '+esc(f.crew)+'</b><button class="x" data-act="sheetclose" aria-label="Close">✕</button></div><p class="note" style="margin:0">Changes are saved to the sheet and logged as “Fixed by '+esc(mgr.me?mgr.me.name:'manager')+'”.</p>';
+  var f=mgr.fix,h='<div class="shead"><b>Fix · '+esc(f.crew)+'</b>'+(f.busy?'<span class="fxsaving">Saving…</span>':'')+'<button class="x" data-act="sheetclose" aria-label="Close">✕</button></div>';
+  if(f.asked&&f.asked.length){var nm=f.asked.map(function(id){var sh=(f.d&&f.d.shifts||[]).filter(function(x){return x.id===id})[0];return sh?esc(sh.event||'run')+' ('+clock(sh.clockIn)+')':''}).filter(String).join(', ');
+    h+='<div class="fxask"><b>Send a corrected sheet?</b><p class="note" style="margin:0">You changed '+esc(f.crew)+'’s '+nm+'. The sheet that was emailed doesn’t have your fixes.</p><div class="row"><button class="btn primary" data-act="fixasksend">✉ Send corrected sheet</button><button class="btn ghost" data-act="fixaskno">Not now</button></div></div>'}
+  else h+='<p class="note" style="margin:0">Changes save as you go and are logged as “Fixed by '+esc(mgr.me?mgr.me.name:'manager')+'”.</p>';
   if(!f.d)return h+'<p class="note">Loading…</p>';
   if(!f.d.shifts.length)return h+'<div class="empty">No shifts for '+esc(f.crew)+' yet.</div>';
   var crewNames=d.crew.map(function(c){return c.name}).filter(function(n){return n!==f.crew});
@@ -1723,8 +1737,8 @@ function fixHTML(d){
     else if(f.d.backup)x+='<div class="fxwith"><label class="fieldlbl">Who drove<input class="inp" id="fwb-'+sh.id+'" value="'+esc(sh['with']||'')+'"></label><button class="btn sm" data-act="shiftwith" data-id="'+sh.id+'">Save driver</button></div>';
     x+='<div class="fxvis">'+sh.visits.map(function(v){
       var sk=/^Skipped/.test(v.services);
-      if(f.edit===v.id)return '<div class="fxv on"><b>'+esc(v.site)+'</b><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="fvs-'+v.id+'" value="'+dtl(v.start)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fve-'+v.id+'" value="'+dtl(v.stop)+'"></label></div>'+(sk?'<p class="note" style="margin:0">'+esc(v.services)+'</p>':svcBoxes('fvc-'+v.id+'-',v.services))+''+(/walk/i.test(v.route||'')?'<label class="fieldlbl">Calcium bags<input class="inp" type="number" min="0" step="0.5" inputmode="decimal" id="fvl-'+v.id+'" value="'+(parseFloat(v.salt)||'')+'"></label>':'')+'<div class="row"><button class="btn sm primary" data-act="fixsave" data-id="'+v.id+'"'+(sk?' data-skip="1"':'')+'>Save</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button><span style="flex:1"></span><button class="btn sm danger'+(ui.confirm==='fxd:'+v.id?' armed':'')+'" data-act="fixdel" data-id="'+v.id+'">'+(ui.confirm==='fxd:'+v.id?'Tap again to remove':'Remove stop')+'</button></div><details class="fxmore"><summary>Someone else did this stop?</summary><div class="row"><select class="inp" id="fvm-'+v.id+'" style="flex:1"><option value="">It was really…</option>'+crewNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm" data-act="visitmove" data-id="'+v.id+'">Move stop</button></div></details></div>';
-      return '<button class="fxv" data-act="fixedit" data-id="'+v.id+'"><span><b>'+esc(v.site)+'</b><small>'+clock(v.start)+'–'+(v.stop?clock(v.stop):'open')+' · '+esc(v.services||'—')+(v.salt?' · '+esc(v.salt):'')+'</small></span><span class="fxe">Edit</span></button>';
+      if(f.edit===v.id)return '<div class="fxv on"><b>'+esc(v.site)+'</b><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="fvs-'+v.id+'" value="'+dtl(v.start)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fve-'+v.id+'" value="'+dtl(v.stop)+'"></label></div>'+(sk?'<p class="note" style="margin:0">'+esc(v.services)+'</p>':svcBoxes('fvc-'+v.id+'-',v.services))+''+(/walk/i.test(v.route||'')?'<label class="fieldlbl">Calcium bags<input class="inp" type="number" min="0" step="0.5" inputmode="decimal" id="fvl-'+v.id+'" value="'+(parseFloat(v.salt)||'')+'"></label>':'')+'<div class="row"><button class="btn sm primary" data-act="fixsave" data-id="'+v.id+'"'+(sk?' data-skip="1"':'')+'>Save</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button><span style="flex:1"></span><button class="btn sm danger" data-act="fixdel" data-id="'+v.id+'">Remove stop</button></div><details class="fxmore"><summary>Someone else did this stop?</summary><div class="row"><select class="inp" id="fvm-'+v.id+'" style="flex:1"><option value="">It was really…</option>'+crewNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm" data-act="visitmove" data-id="'+v.id+'">Move stop</button></div></details></div>';
+      return '<button class="fxv'+(f.hl===v.id?' hl':'')+'" data-act="fixedit" data-id="'+v.id+'"><span><b>'+esc(v.site)+'</b><small>'+clock(v.start)+'–'+(v.stop?clock(v.stop):'open')+' · '+esc(v.services||'—')+(v.salt?' · '+esc(v.salt):'')+'</small></span><span class="fxe">Edit</span></button>';
     }).join('')+'</div>';
     if(f.edit==='add:'+sh.id)x+='<div class="fxv on"><b>Add a missed stop</b><select class="inp" id="fas-'+sh.id+'"><option value="">Pick the site…</option>'+f.d.sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+' · '+esc(s.address)+'</option>'}).join('')+'</select><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="faa-'+sh.id+'" value="'+dtl(sh.clockIn)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fab-'+sh.id+'" value="'+dtl(sh.clockIn+20*60000)+'"></label></div>'+svcBoxes('fac-'+sh.id+'-','Plowed lot')+'<label class="fieldlbl">Salt<input class="inp" id="fal-'+sh.id+'"></label><div class="row"><button class="btn sm primary" data-act="fixadd" data-id="'+sh.id+'">Add stop</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button></div></div>';
     else x+='<button class="btn sm" data-act="fixaddopen" data-id="'+sh.id+'">+ Add a missed stop</button>';
@@ -1734,7 +1748,42 @@ function fixHTML(d){
   }).join('');
   return h;
 }
-function fixDo(ch,msg){ch.from=mgr.fix.crew;mgrCall('mgrFix',ch).then(function(d){mgr.fix.d=d;mgr.fix.edit=null;ui.confirm=false;render();toast(msg||'Saved. Logged as a fix.');loadMgr().catch(function(){})},function(e){toast(e.message)})}
+/* Fix screen (owner, Dec 17): changes show at once with a "Saving…" tag and go to Google one after another in the
+   background (no waiting, no double saves); the screen keeps its place; runs you changed are remembered so closing
+   the screen can offer "Send corrected sheet?". Removing a stop waits 10 seconds with an Undo before it is sent. */
+var fixQ=Promise.resolve();
+function fixShiftOf(f,id){var r='';(f.d&&f.d.shifts||[]).forEach(function(sh){if(sh.id===id||sh.visits.some(function(v){return v.id===id}))r=sh.id});return r}
+function fixLocal(f,ch){var d=f.d;if(!d)return;d.shifts.forEach(function(sh){
+  if(ch.kind==='shift-edit'&&sh.id===ch.id){if(ch.clockIn)sh.clockIn=+ch.clockIn;if(ch.clockOut)sh.clockOut=+ch.clockOut;if(sh.clockOut)sh.hours=Math.round((sh.clockOut-sh.clockIn)/36e3)/100}
+  if(ch.kind==='shift-with'&&sh.id===ch.id)sh['with']=ch['with'];
+  sh.visits=sh.visits.filter(function(v){
+    if(v.id!==ch.id)return true;
+    if(ch.kind==='visit-delete'||ch.kind==='visit-move')return false;
+    if(ch.kind==='visit-edit'){if(ch.start)v.start=+ch.start;if(ch.stop)v.stop=+ch.stop;if(ch.services!=null)v.services=ch.services;if(ch.salt!=null)v.salt=ch.salt}
+    return true})})}
+function fixDo(ch,msg,already){
+  var f=mgr.fix;if(!f)return;fixFlush();ch.from=f.crew;var sid=fixShiftOf(f,ch.id||ch.shiftId)||ch.shiftId||ch.id;
+  if(!already)fixLocal(f,ch);f.busy=(f.busy||0)+1;f.edit=null;ui.confirm=false;f.hl=ch.id||'';render();
+  fixQ=fixQ.then(function(){return mgrCall('mgrFix',ch)}).then(function(d){
+    f.busy--;f.changed=f.changed||{};if(ch.kind==='resend')delete f.changed[ch.id];else if(!/^shift-(delete|move)$/.test(ch.kind))f.changed[sid]=1;else delete f.changed[sid];
+    if(!f.busy&&mgr.fix===f){f.d=d;ui.sheetFresh=true}
+    if(mgr.fix===f)render();toast(msg||'Saved.');if(!f.busy)loadMgr().catch(function(){});
+  },function(e){f.busy--;toast(e.message);if(mgr.fix===f)mgrCall('mgrShiftDetail',f.crew).then(function(d){f.d=d;ui.sheetFresh=true;render()},function(){})});
+  setTimeout(function(){if(mgr.fix===f&&f.hl===(ch.id||'')){f.hl='';render()}},4000);
+}
+/* remove a stop: gone from the screen now, sent after 10 s unless Undo is tapped */
+function fixRemove(id){
+  var f=mgr.fix;fixFlush();var keep=JSON.parse(JSON.stringify(f.d));fixLocal(f,{kind:'visit-delete',id:id});f.edit=null;
+  f.pend={id:id,keep:keep,t:setTimeout(fixFlush,10000)};render();
+  toastBtn('Stop removed.','Undo',function(){if(!f.pend||f.pend.id!==id)return;clearTimeout(f.pend.t);f.d=f.pend.keep;f.pend=null;ui.sheetFresh=true;render();toast('Put back.')},10000);
+}
+function fixFlush(){var f=mgr.fix;if(!f||!f.pend)return;var p=f.pend;f.pend=null;clearTimeout(p.t);var t=document.getElementById('toast');if(t&&t.querySelector('button'))t.remove();fixDo({kind:'visit-delete',id:p.id},'Stop removed. Logged as a fix.',true)}
+/* closing the Fix screen: offer the corrected sheet for finished runs that were changed */
+function fixClose(){var f=mgr.fix;fixFlush();
+  var ch=f&&f.changed?Object.keys(f.changed).filter(function(id){var sh=(f.d&&f.d.shifts||[]).filter(function(x){return x.id===id})[0];return sh&&sh.clockOut}):[];
+  if(ch.length&&!f.asked){f.asked=ch;render();var sc=document.querySelector('.sheet');if(sc)sc.scrollTop=0;return}
+  ui.sheet=null;render()}
+function toastBtn(t,label,fn,ms){var old=document.getElementById('toast');if(old)old.remove();var d=document.createElement('div');d.className='toast tbtn';d.id='toast';d.setAttribute('role','status');var sp=document.createElement('span');sp.textContent=t;var b=document.createElement('button');b.textContent=label;b.onclick=function(){d.remove();fn()};d.appendChild(sp);d.appendChild(b);document.body.appendChild(d);clearTimeout(toastT);toastT=setTimeout(function(){d.remove()},ms||4200)}
 function sheetHTML(d){
   if(!ui.sheet||!d)return '';
   if(ui.sheet==='fix')return '<div class="scrim" data-act="sheetclose"></div><div class="sheet fix" role="dialog" aria-modal="true">'+fixHTML(d)+'</div>';
@@ -1868,6 +1917,8 @@ function cur(){if(ui.mode==='mgr')return mgr.editing;return ui.sel?siteById(ui.s
 function render(){
   if(rd)return;
   var y=window.scrollY,ps=document.querySelector('.photo-scroll'),pl=ps?ps.scrollLeft:0,pt=ps?ps.scrollTop:0,pz=ui._pz;ui._pz=ui.zoom;
+  var osh=document.querySelector('.sheet'),sst=osh?osh.scrollTop:0,svals={},sopen=[];
+  if(osh){if(!ui.sheetFresh)[].forEach.call(osh.querySelectorAll('input[id],select[id],textarea[id]'),function(e){svals[e.id]=e.type==='checkbox'?e.checked:e.value});[].forEach.call(osh.querySelectorAll('details'),function(d,i){if(d.open)sopen.push(i)})}
   var fid=document.activeElement&&document.activeElement.id,fs=null,fv=null;try{fs=fid&&document.activeElement.selectionStart;if(fid&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))fv=document.activeElement.value}catch(e){}
   var h='';
   if(ui.mode==='pick')h=pickHTML();
@@ -1880,6 +1931,8 @@ function render(){
   app.innerHTML=h;
   var cmdFx=!!document.querySelector('.cmd'),cmdOn=cmdFx||cmdDark();document.body.classList.toggle('cmdmode',cmdOn);snowFx(cmdFx);if(cmdFx){cmdTick();cmdCount()}
   window.scrollTo(0,y);applyFit();
+  var nsh=document.querySelector('.sheet');if(nsh&&osh){nsh.scrollTop=sst;Object.keys(svals).forEach(function(k){var e=document.getElementById(k);if(!e)return;if(e.type==='checkbox')e.checked=svals[k];else if(e.type!=='file')e.value=svals[k]});var dl=nsh.querySelectorAll('details');sopen.forEach(function(i){if(dl[i])dl[i].open=true})}
+  ui.sheetFresh=false;
   var ns=document.querySelector('.photo-scroll');if(ns&&ps&&pz===ui.zoom){ns.scrollLeft=pl;ns.scrollTop=pt}
   if(fid){var el=document.getElementById(fid);if(el&&el.focus){if(fv&&!el.value&&el.type!=='file')el.value=fv;el.focus();try{if(fs!=null)el.setSelectionRange(fs,fs)}catch(e){}}}
 }
@@ -2018,7 +2071,9 @@ app.addEventListener('click',function(e){
   else if(a==='fixaddopen'){mgr.fix.edit='add:'+bid;render()}
   else if(a==='fixresend'){fixDo({kind:'resend',id:bid},'Corrected sheet sent.')}
   else if(a==='fixsave'){var ch={kind:'visit-edit',id:bid,start:tval('fvs-'+bid),stop:tval('fve-'+bid),salt:(function(){var e=document.getElementById('fvl-'+bid);if(!e)return null;var n=parseFloat(e.value)||0;return n>0?n+(n===1?' bag':' bags'):''})()};if(!b.getAttribute('data-skip'))ch.services=svcRead('fvc-'+bid+'-');fixDo(ch)}
-  else if(a==='fixdel'){if(ui.confirm!=='fxd:'+bid){ui.confirm='fxd:'+bid;render();return}fixDo({kind:'visit-delete',id:bid},'Stop removed. Logged as a fix.')}
+  else if(a==='fixdel'){fixRemove(bid)}
+  else if(a==='fixasksend'){var ids=mgr.fix.asked||[];mgr.fix.asked=null;mgr.fix.changed={};ids.forEach(function(id){fixDo({kind:'resend',id:id},'Corrected sheet sent.')});ui.sheet=null;render()}
+  else if(a==='fixaskno'){mgr.fix.asked=null;mgr.fix.changed={};ui.sheet=null;render()}
   else if(a==='fixadd'){var site=(document.getElementById('fas-'+bid)||{}).value;if(!site){toast('Pick the site.');return}fixDo({kind:'visit-add',shiftId:bid,siteId:site,start:tval('faa-'+bid),stop:tval('fab-'+bid),services:svcRead('fac-'+bid+'-'),salt:(document.getElementById('fal-'+bid)||{}).value||''},'Stop added. Logged as a fix.')}
   else if(a==='shiftsave'){fixDo({kind:'shift-edit',id:bid,clockIn:tval('fsi-'+bid),clockOut:tval('fso-'+bid)})}
   else if(a==='shiftdel'){if(ui.confirm!=='fsd:'+bid){ui.confirm='fsd:'+bid;render();return}fixDo({kind:'shift-delete',id:bid},'Run deleted.')}
@@ -2035,7 +2090,7 @@ app.addEventListener('click',function(e){
   else if(a==='syscheck'){toast('Checking…');mgrCall('mgrSystemCheck').then(function(r){mgr.check=r;render()},function(e){toast('Could not check: '+e.message)})}
   else if(a==='report'){toast('Making the report…');mgrCall('mgrReport',b.getAttribute('data-k'),v).then(function(m){toast(m)},function(e){toast('Could not send: '+e.message)})}
   else if(a==='sheet'){ui.sheet=v;render()}
-  else if(a==='sheetclose'){ui.sheet=null;render()}
+  else if(a==='sheetclose'){if(ui.sheet==='fix'&&mgr.fix)fixClose();else{ui.sheet=null;render()}}
   else if(a==='moveto'){var ids=selIds();if(!ids.length)return;var nm=ids.length===1?((msiteById(ids[0])||{}).name||'Site'):ids.length+' sites';doMove(ids,v,null,v?nm+(ids.length===1?' is':' are')+' on '+v+'’s '+rtype(mgr.d)+' route.':nm+(ids.length===1?' is':' are')+' off the '+rtype(mgr.d)+' route.')}
   else if(a==='addsites'){ui.addTo=v;ui.addSel={};ui.addQ='';ui.sheet='add';render()}
   else if(a==='addpick'){ui.addSel=ui.addSel||{};if(ui.addSel[bid])delete ui.addSel[bid];else ui.addSel[bid]=1;render()}
