@@ -869,11 +869,18 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
   .mgrmode .bar.mbar{bottom:calc(64px + env(safe-area-inset-bottom));z-index:31;padding-bottom:10px}
   .app.mgrmode:has(.mbar){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 }
+
+/* Dec 19: take-over bar, van "+ Someone else" */
+.takeover{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;margin:0 0 10px}
+.takeover .sp{flex:1}
+.vanp.more{border-style:dashed}
+.vanmore{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.vanp small{opacity:.7;font-weight:600}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-19.1'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-19.3'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -1056,7 +1063,12 @@ function vanHTML(){
     return '<div class="vancard'+(dn?'':' need')+'"><b>Who’s driving today?</b><div class="row" style="gap:8px"><input class="inp" id="bk-name" list="bk-names" placeholder="First and last name" value="'+esc(dn)+'" autocomplete="off" style="flex:1"><datalist id="bk-names">'+(data.crew||[]).map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><button class="btn primary" data-act="bk-save">Save</button></div></div>'}
   if(!crew.people.length)return '';var w=crew.vanWith;
   if(crew.shift&&w.length)return '<div class="vancard set"><b>In the van today:</b> '+esc(w.join(', '))+'</div>';   // locked once the route starts (owner, Dec 8)
-  return '<div class="vancard'+(w.length?'':' need')+'"><b>Who’s in the van today?</b><div class="vanpick">'+crew.people.map(function(n){var on=w.indexOf(n)>=0;return '<button class="vanp'+(on?' on':'')+'" data-act="vanp" data-v="'+esc(n)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'</div></div>'}
+  /* Dec 19: a fill-in from another van or zone can ride too ("+ Someone else"), for this run only */
+  var extra=w.filter(function(n){return crew.people.indexOf(n)<0}),shown=crew.people.concat(extra);
+  var h='<div class="vancard'+(w.length?'':' need')+'"><b>Who’s in the van today?</b><div class="vanpick">'+shown.map(function(n){var on=w.indexOf(n)>=0;return '<button class="vanp'+(on?' on':'')+'" data-act="vanp" data-v="'+esc(n)+'" aria-pressed="'+on+'">'+(on?'✓ ':'')+esc(n)+'</button>'}).join('')+'<button class="vanp more" data-act="vanmore">+ Someone else</button></div>';
+  if(ui.vanMore){var all=(data.people||[]).filter(function(p){return shown.indexOf(p.name)<0});
+    h+='<div class="vanmore"><span class="fieldlbl" style="margin:0">Who else is riding? (just for this run)</span><div class="vanpick">'+(all.length?all.map(function(p){return '<button class="vanp" data-act="vanp" data-v="'+esc(p.name)+'">'+esc(p.name)+(p.zone?' <small>'+esc(p.zone)+'</small>':'')+'</button>'}).join(''):'<span class="note">Nobody else on the crew list.</span>')+'</div></div>'}
+  return h+'</div>'}
 function teamVis(){return crew.team&&crew.team.visits||[]}
 function openVisit(){return (crew.shift?crew.shift.visits:[]).filter(function(v){return !v.stop})[0]||teamVis().filter(function(v){return !v.stop})[0]}
 function visitsFor(id){var t=eff(),r0=crew.round||0;return (crew.shift?crew.shift.visits:[]).concat(teamVis()).filter(function(v){return v.site===id&&(!v.route||v.route===t)&&(!v.stop||v.start>=r0)})}
@@ -1225,11 +1237,13 @@ function pickHTML(){
   if(!data.crew.length&&!mg.length)h+='<div class="empty">No crew names yet. The owner adds them in Settings.</div>';
   else{
     h+='<h2>Who’s working?</h2>';
+    var own=mg.filter(function(m){return m.owner});   // owners with no home zone: their own names at the top (Dec 19)
+    if(own.length)h+='<p class="zlabel">Owner</p><div class="names">'+own.map(function(m){return '<button class="mgrname" data-act="iam-mgr" data-v="'+esc(m.name)+'"><span>'+esc(m.name)+'</span><small>Owner</small></button>'}).join('')+'</div>';
     var groups=(data.zones||[]).concat(['']);
-    groups.forEach(function(z){var ns=data.crew.filter(function(n,i){return (data.crewZones[i]||'')===z}),ms=mg.filter(function(m){return (m.zone||'')===z});if(!ns.length&&!ms.length)return;
+    groups.forEach(function(z){var ns=data.crew.filter(function(n,i){return (data.crewZones[i]||'')===z}),ms=mg.filter(function(m){return !m.owner&&(m.zone||'')===z});if(!ns.length&&!ms.length)return;
       h+=(groups.length>1&&data.zones.length>1?'<p class="zlabel">'+(z?esc(z):'No zone')+'</p>':'')+'<div class="names">'+ms.map(function(m){return '<button class="mgrname" data-act="iam-mgr" data-v="'+esc(m.name)+'"><span>'+esc(m.name)+'</span><small>Manager</small></button>'}).join('')+ns.map(function(n){return '<button data-act="iam" data-v="'+esc(n)+'">'+esc(n)+'</button>'}).join('')+'</div>'});
   }
-  return h+'<button class="linkbtn small" data-act="owner-in">Owner sign-in</button></div>';
+  return h+(mg.length?'':'<button class="linkbtn small" data-act="owner-in">Owner sign-in</button>')+'</div>';   // only for first-time setup now
 }
 function icon(){return '<svg width="22" height="34" viewBox="0 0 22 34" aria-hidden="true"><rect x="8" y="2" width="6" height="30" rx="3" fill="var(--accent)"/><rect x="8" y="5" width="6" height="4" fill="var(--surface)"/><rect x="8" y="12" width="6" height="4" fill="var(--surface)"/></svg>'}
 function crewHeader(){
@@ -1570,7 +1584,7 @@ function pinListHTML(){
   }
   return h+'</div>';
 }
-function dutyPick(zi,small){var ms=zi.managers||[];if(!ms.length)return '';return '<span class="dpick">'+ms.map(function(n){return '<button class="btn sm'+(zi.duty===n?' primary':' ghost')+'" data-act="duty-pick" data-v="'+esc(n)+'">'+esc(n)+(mgr.me&&mgr.me.name===n?' (you)':'')+'</button>'}).join('')+'</span>'}
+function dutyPick(zi,small){var ms=zi.managers||[];if(!ms.length)return '';return '<span class="dpick">'+ms.map(function(n){return '<button class="btn sm'+(zi.duty===n?' primary':ui.confirm==='duty:'+n?' danger armed':' ghost')+'" data-act="duty-pick" data-v="'+esc(n)+'">'+(ui.confirm==='duty:'+n?'Make '+esc(n)+' on duty?':esc(n))+(mgr.me&&mgr.me.name===n?' (you)':'')+'</button>'}).join('')+'</span>'}
 function dutyHTML(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
   if((zi.managers||[]).length)return '<div class="duty'+(zi.duty?'':' none')+'"><span>On duty tonight</span><b>'+(zi.duty?esc(zi.duty):'Nobody yet')+'</b><span class="note" style="margin:0">'+(zi.duty?'Gets '+esc(d.zone)+'’s route emails and printouts':'Emails go to the owner until someone is on duty')+' · tap who’s on</span><span class="sp"></span>'+dutyPick(zi)+'</div>';   // someone is always on duty: no "Nobody" (owner, Dec 10)
@@ -1595,6 +1609,14 @@ function compactStorm(d){
 }
 function dutyLine(d){
   var zi=d.zoneInfo.filter(function(z){return z.name===d.zone})[0]||{},mine=mgr.me&&zi.duty===mgr.me.name;
+  return takeOverBar(zi)+dutyLine0(d,zi,mine)}
+/* Dec 19: during a running event, a zone manager who isn't listed as on duty gets a one-tap offer. "Not now" hides it
+   for the rest of that event; ignoring it changes nothing (so checking from home never takes the emails). */
+function takeOverBar(zi){
+  if(!mgr.me||!zi.storm||!zi.duty||zi.duty===mgr.me.name||(zi.managers||[]).indexOf(mgr.me.name)<0)return '';
+  var k='snow.dutynn.'+(zi.name||'')+'.'+((zi.storm&&(zi.storm.id||zi.storm.start))||'');if(lsGet(k,0))return '';
+  return '<div class="takeover"><span><b>'+esc(zi.duty)+'</b> is on duty for '+esc(zi.name)+'.</span><span class="sp"></span><button class="btn sm primary" data-act="duty">Take over</button><button class="btn sm ghost" data-act="duty-nn" data-v="'+esc(k)+'">Not now</button></div>'}
+function dutyLine0(d,zi,mine){
   if((zi.managers||[]).length)return '<div class="dline"><span>On duty:</span>'+dutyPick(zi)+'</div>';
   return '<div class="dline"><span>On duty: <b>'+(zi.duty?esc(zi.duty):'nobody')+'</b>'+(mine?' (you)':'')+'</span>'+(mine?'':'<button class="linkbtn" data-act="duty">I’m on duty</button>')+(zi.duty&&(mine||isOwner())&&d.version>='2026-11-20.3'?'<button class="linkbtn" data-act="duty-off">'+(mine?'Go off duty':'Take '+esc(zi.duty)+' off duty')+'</button>':'')+'</div>';
 }
@@ -1733,7 +1755,8 @@ function fixHTML(d){
     var x='<div class="fxshift"><div class="fxhead"><b>'+esc(sh.event||'Shift')+'</b><span class="note" style="margin:0">'+(sh.clockOut?sh.hours+' h':'still clocked in')+'</span></div>';
     x+='<div class="fxrow"><label>Clock in<input type="datetime-local" class="inp" id="fsi-'+sh.id+'" value="'+dtl(sh.clockIn)+'"></label><label>Clock out<input type="datetime-local" class="inp" id="fso-'+sh.id+'" value="'+dtl(sh.clockOut)+'"></label></div><div class="row"><button class="btn sm" data-act="shiftsave" data-id="'+sh.id+'">Save shift times</button></div>';
     var ppl=f.d.people||[],cur=String(sh['with']||'').split(',').map(function(x){return x.trim()}).filter(String);   // who rode / who drove (owner, Dec 15)
-    if(ppl.length)x+='<div class="fxwith"><span class="fieldlbl" style="margin:0">Who rode in the van</span><div class="fxsvc">'+ppl.map(function(n,k){return '<label><input type="checkbox" id="fwp-'+sh.id+'-'+k+'" value="'+esc(n)+'"'+(cur.indexOf(n)>=0?' checked':'')+'>'+esc(n)+'</label>'}).join('')+'</div><button class="btn sm" data-act="shiftwith" data-id="'+sh.id+'">Save who rode</button></div>';
+    if(ppl.length){cur.forEach(function(n){if(n&&ppl.indexOf(n)<0)ppl=ppl.concat([n])});}
+    if(ppl.length)x+='<div class="fxwith"><span class="fieldlbl" style="margin:0">Who rode in the van</span><div class="fxsvc">'+ppl.map(function(n,k){return '<label><input type="checkbox" id="fwp-'+sh.id+'-'+k+'" value="'+esc(n)+'"'+(cur.indexOf(n)>=0?' checked':'')+'>'+esc(n)+'</label>'}).join('')+'</div><select class="inp" id="fwx-'+sh.id+'" aria-label="Someone else rode"><option value="">+ Someone else rode…</option>'+(data.people||[]).filter(function(p){return ppl.indexOf(p.name)<0}).map(function(p){return '<option value="'+esc(p.name)+'">'+esc(p.name)+(p.zone?' ('+esc(p.zone)+')':'')+'</option>'}).join('')+'</select><button class="btn sm" data-act="shiftwith" data-id="'+sh.id+'">Save who rode</button></div>';
     else if(f.d.backup)x+='<div class="fxwith"><label class="fieldlbl">Who drove<input class="inp" id="fwb-'+sh.id+'" value="'+esc(sh['with']||'')+'"></label><button class="btn sm" data-act="shiftwith" data-id="'+sh.id+'">Save driver</button></div>';
     x+='<div class="fxvis">'+sh.visits.map(function(v){
       var sk=/^Skipped/.test(v.services);
@@ -1743,6 +1766,7 @@ function fixHTML(d){
     if(f.edit==='add:'+sh.id)x+='<div class="fxv on"><b>Add a missed stop</b><select class="inp" id="fas-'+sh.id+'"><option value="">Pick the site…</option>'+f.d.sites.map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+' · '+esc(s.address)+'</option>'}).join('')+'</select><div class="fxrow"><label>Start<input type="datetime-local" class="inp" id="faa-'+sh.id+'" value="'+dtl(sh.clockIn)+'"></label><label>Stop<input type="datetime-local" class="inp" id="fab-'+sh.id+'" value="'+dtl(sh.clockIn+20*60000)+'"></label></div>'+svcBoxes('fac-'+sh.id+'-','Plowed lot')+'<label class="fieldlbl">Salt<input class="inp" id="fal-'+sh.id+'"></label><div class="row"><button class="btn sm primary" data-act="fixadd" data-id="'+sh.id+'">Add stop</button><button class="btn sm ghost" data-act="fixcancel">Cancel</button></div></div>';
     else x+='<button class="btn sm" data-act="fixaddopen" data-id="'+sh.id+'">+ Add a missed stop</button>';
     if(sh.clockOut)x+='<button class="btn sm" data-act="fixresend" data-id="'+sh.id+'">✉ Send corrected sheet</button>';   // owner, Dec 16
+    if(sh.clockOut)x+='<button class="btn sm ghost" data-act="fixtome" data-id="'+sh.id+'">✉ Email this sheet to me</button>';   // Dec 19
     x+='<details class="fxmore"><summary>Wrong person, or a test run to delete?</summary><div class="row"><select class="inp" id="fmv-'+sh.id+'" style="flex:1"><option value="">It was really…</option>'+crewNames.map(function(n){return '<option>'+esc(n)+'</option>'}).join('')+'</select><button class="btn sm" data-act="shiftmove" data-id="'+sh.id+'">Move shift</button></div><button class="btn sm danger'+(ui.confirm==='fsd:'+sh.id?' armed':'')+'" data-act="shiftdel" data-id="'+sh.id+'">'+(ui.confirm==='fsd:'+sh.id?'Tap again: deletes this run, its stops and its log lines':'Delete this run')+'</button></details>';
     return x+'</div>';
   }).join('');
@@ -2018,7 +2042,8 @@ app.addEventListener('click',function(e){
   else if(a==='back'){ui.view='list';ui.sel=null;render();window.scrollTo(0,0)}
   else if(a==='clockin'){if(needVan())return;clockIn()}
   else if(a==='bk-save'){var bn=((document.getElementById('bk-name')||{}).value||'').trim();if(!bn){toast('Type your name.');return}crew.vanWith=[bn];if(crew.shift)push({type:'with',shift:crew.shift.id,'with':[bn]});else saveCrew();render();toast('Thanks, '+bn+'.')}
-  else if(a==='vanp'){var w=crew.vanWith.filter(function(n){return crew.people.indexOf(n)>=0}),i=w.indexOf(v);if(i>=0)w.splice(i,1);else w.push(v);crew.vanWith=crew.people.filter(function(n){return w.indexOf(n)>=0});if(crew.shift)push({type:'with',shift:crew.shift.id,'with':crew.vanWith.slice()});else saveCrew();render()}
+  else if(a==='vanmore'){ui.vanMore=!ui.vanMore;render()}
+  else if(a==='vanp'){var w=crew.vanWith.slice(),i=w.indexOf(v);if(i>=0)w.splice(i,1);else w.push(v);ui.vanMore=false;crew.vanWith=crew.people.filter(function(n){return w.indexOf(n)>=0}).concat(w.filter(function(n){return crew.people.indexOf(n)<0}));if(crew.shift)push({type:'with',shift:crew.shift.id,'with':crew.vanWith.slice()});else saveCrew();render()}
   else if(a==='startsite')startSite(bid);
   else if(a==='skipask'){ui.skip=bid;ui.skipWhy='';render()}
   else if(a==='skipwhy'){var kn=document.getElementById('sk-note'),kv=kn?kn.value:'';ui.skipWhy=v;render();var kn2=document.getElementById('sk-note');if(kn2){kn2.value=kv;if(v==='Other')kn2.focus()}}
@@ -2039,7 +2064,7 @@ app.addEventListener('click',function(e){
   else if(a==='iam-mgr'||a==='owner-in'){var w=a==='owner-in'?'@owner':v;ui.mgrWho=w;
     if(mgr.token&&mgr.me&&(w==='@owner'?mgr.me.role==='owner':mgr.me.name===w)){if(mgr.me.role!=='owner'||(w!=='@owner'&&mgr.me.zone))mgr.zone=mgr.me.zone;ui.mode='mgr';ui.tab='live';mgrFromCache();render();loadMgr().catch(function(){});return}
     if(mgr.token){mgr.token=null;mgr.me=null;mgr.d=null;lsDel('snow.mgr');lsDel('snow.mgrme')}
-    ui.firstPin=false;ui.mode='mgr-login';render();if(w==='@owner')api('mgrHasPin').then(function(h){ui.firstPin=!h;render()},function(){})}
+    ui.firstPin=false;ui.mode='mgr-login';render();api('mgrHasPin',w==='@owner'?'':w).then(function(h){ui.firstPin=!h;render()},function(){})}
   else if(a==='login'){var pin=(document.getElementById('pin')||{}).value;if(!pin){toast('Type your PIN.');return}var ot=b.textContent;b.disabled=true;b.textContent='Checking…';var unb=function(){b.disabled=false;b.textContent=ot};api('mgrLogin',pin,ui.mgrWho||'',lsGet('snow.zone','')).then(function(r){if(r.error){unb();toast(r.error);return}mgr.token=r.token;mgr.me=r.me;lsSet('snow.mgr',r.token);lsSet('snow.mgrme',r.me);if(r.me.role!=='owner'||r.me.zone){mgr.zone=r.me.zone;lsSet('snow.zone',r.me.zone)}ui.mode='mgr';ui.tab='live';if(r.data&&(r.dataZone||'')===(zv()||'')){mgr.d=r.data;mgr.stale=false;mgr.loaded=Date.now();try{localStorage.setItem(mgrKey(),JSON.stringify({t:mgr.loaded,d:r.data}))}catch(e){}render();if(isDesk()&&!mgr.zone)loadAll()}else{mgrFromCache();render();loadMgr()}},function(e){unb();toast('Could not sign in: '+e.message)})}
   else if(a==='mgr-out'){mgr.cmdShown=false;mgr.kprev=null;try{Object.keys(localStorage).forEach(function(k){if(/^snow\.mgrd\./.test(k))localStorage.removeItem(k)})}catch(e){}mgr.undo=null;mgr.undoShow=false;mgr.all=null;if(mgr.dirty){toast('Save or discard your site changes first.');return}mgr.token=null;mgr.d=null;mgr.me=null;mgr.mgrs=null;lsDel('snow.mgr');lsDel('snow.mgrme');ui.mode=me?'crew':'pick';if(me){loadCrew();sync()}render();refreshBoot()}
   else if(a==='tab'){if(mgr.dirty){toast('Save or discard your site changes first.');return}ui.tab=v;ui.sheet=null;ui.rsel={};ui.confirm=false;mgr.editing=null;ui.zoom=0;render();window.scrollTo(0,0);if(v==='live'||v==='routes')loadMgr().catch(function(){});if(v==='log')loadLog()}
@@ -2073,6 +2098,7 @@ app.addEventListener('click',function(e){
   else if(a==='fixedit'){mgr.fix.edit=bid;ui.confirm=false;render()}
   else if(a==='fixcancel'){mgr.fix.edit=null;ui.confirm=false;render()}
   else if(a==='fixaddopen'){mgr.fix.edit='add:'+bid;render()}
+  else if(a==='fixtome'){fixDo({kind:'resend',id:bid,toMe:1},'Sent to you.')}
   else if(a==='fixresend'){fixDo({kind:'resend',id:bid},'Corrected sheet sent.')}
   else if(a==='fixsave'){var ch={kind:'visit-edit',id:bid,start:tval('fvs-'+bid),stop:tval('fve-'+bid),salt:(function(){var e=document.getElementById('fvl-'+bid);if(!e)return null;var n=parseFloat(e.value)||0;return n>0?n+(n===1?' bag':' bags'):''})()};if(!b.getAttribute('data-skip'))ch.services=svcRead('fvc-'+bid+'-');fixDo(ch)}
   else if(a==='fixdel'){fixRemove(bid)}
@@ -2082,7 +2108,7 @@ app.addEventListener('click',function(e){
   else if(a==='shiftsave'){fixDo({kind:'shift-edit',id:bid,clockIn:tval('fsi-'+bid),clockOut:tval('fso-'+bid)})}
   else if(a==='shiftdel'){if(ui.confirm!=='fsd:'+bid){ui.confirm='fsd:'+bid;render();return}fixDo({kind:'shift-delete',id:bid},'Run deleted.')}
   else if(a==='visitmove'){var vto=(document.getElementById('fvm-'+bid)||{}).value;if(!vto){toast('Pick who really did it.');return}fixDo({kind:'visit-move',id:bid,to:vto},'Stop moved to '+vto+'. Logged as a fix.')}
-  else if(a==='shiftwith'){var wb=document.getElementById('fwb-'+bid),wv;if(wb)wv=wb.value.trim();else wv=[].slice.call(document.querySelectorAll('[id^="fwp-'+bid+'-"]')).filter(function(e){return e.checked}).map(function(e){return e.value}).join(', ');if(!wv){toast(wb?'Type who drove.':'Tick who was in the van.');return}fixDo({kind:'shift-with',id:bid,'with':wv},'Saved. Logged as a fix.')}
+  else if(a==='shiftwith'){var wb=document.getElementById('fwb-'+bid),wv;if(wb)wv=wb.value.trim();else{var wl=[].slice.call(document.querySelectorAll('[id^="fwp-'+bid+'-"]')).filter(function(e){return e.checked}).map(function(e){return e.value}),wx=(document.getElementById('fwx-'+bid)||{}).value;if(wx&&wl.indexOf(wx)<0)wl.push(wx);wv=wl.join(', ')}if(!wv){toast(wb?'Type who drove.':'Tick who was in the van.');return}fixDo({kind:'shift-with',id:bid,'with':wv},'Saved. Logged as a fix.')}
   else if(a==='shiftmove'){var to=(document.getElementById('fmv-'+bid)||{}).value;if(!to){toast('Pick who it really was.');return}fixDo({kind:'shift-move',id:bid,to:to},'Shift moved to '+to+'. Logged as a fix.')}
   else if(a==='install'){var ev=inst.ev;inst.ev=null;if(ev){ev.prompt();(ev.userChoice||Promise.resolve({})).then(function(c){if(c&&c.outcome==='accepted')inst.done=true;render()})}}
   else if(a==='install-no'){lsSet('snow.installNo',Date.now());render()}
@@ -2101,7 +2127,9 @@ app.addEventListener('click',function(e){
   else if(a==='addgo'){var ai=Object.keys(ui.addSel||{});if(!ai.length)return;ui.rcrew=ui.addTo;doMove(ai,ui.addTo,null,ai.length+' site'+(ai.length===1?'':'s')+' added to '+ui.addTo+'’s route.')}
   else if(a==='pick-zone'){setZone(v)}
   else if(a==='duty-off'){var zo=zv();opt(function(d){zinfo(d).duty=''},function(){return mgrCall('mgrDuty',zo,zo,true)},'Nobody is on duty for '+zo+' now. Its route emails go to the owner.')}
-  else if(a==='duty-pick'){var zp=zv(),who=v;opt(function(d){zinfo(d).duty=who},function(){return mgrCall('mgrDuty',zp,zp,false,who)},who+' is on duty for '+zp+'. Route emails and printouts go to '+(mgr.me&&mgr.me.name===who?'you':who)+'.')}
+  else if(a==='duty-nn'){lsSet(v,1);render()}
+  else if(a==='duty-pick'&&!(mgr.me&&mgr.me.name===v)&&ui.confirm!=='duty:'+v){ui.confirm='duty:'+v;render();toast('Tap '+v+' again to make them on duty. Route emails will go to them.')}
+  else if(a==='duty-pick'){ui.confirm=false;var zp=zv(),who=v;opt(function(d){zinfo(d).duty=who},function(){return mgrCall('mgrDuty',zp,zp,false,who)},who+' is on duty for '+zp+'. Route emails and printouts go to '+(mgr.me&&mgr.me.name===who?'you':who)+'.')}
   else if(a==='duty'){var zd=zv();opt(function(d){zinfo(d).duty=mgr.me.name},function(){return mgrCall('mgrDuty',zd,zd)},'You are on duty for '+zd+'. Its route emails and printouts come to you.')}
   else if(a==='zn-add'){mgr.zoneEdit=mgr.zoneEdit||mgr.d.zones.map(function(z){return {old:z,name:z}});mgr.zoneEdit.push({old:'',name:''});render()}
   else if(a==='zn-del'){mgr.zoneEdit=mgr.zoneEdit||mgr.d.zones.map(function(z){return {old:z,name:z}});mgr.zoneEdit.splice(+v,1);render()}
@@ -2278,7 +2306,7 @@ window.addEventListener('beforeunload',function(e){if(mgr.dirty||(crew.queue&&cr
 
 /* ---------- start ---------- */
 (function(){var b=lsGet('snow.boot',null);if(b&&b.crew){data.crew=b.crew;data.crewZones=b.crewZones||[];data.managers=b.managers||[];data.zones=b.zones||[];data.loaded=true}})();   // names show at once; the fresh list follows
-function refreshBoot(){api('boot').then(function(b){lsSet('snow.boot',b);data.crew=b.crew;data.crewZones=b.crewZones||[];data.managers=b.managers||[];data.zones=b.zones||[];data.loaded=true;if(me&&b.crew.indexOf(me)<0){lsDel('snow.me');me=null;ui.mode='pick'}render()},function(e){data.loaded=true;data.err=String(e&&e.message||e);render()})}
+function refreshBoot(){api('boot').then(function(b){lsSet('snow.boot',b);data.people=b.people||[];data.crew=b.crew;data.crewZones=b.crewZones||[];data.managers=b.managers||[];data.zones=b.zones||[];data.loaded=true;if(me&&b.crew.indexOf(me)<0){lsDel('snow.me');me=null;ui.mode='pick'}render()},function(e){data.loaded=true;data.err=String(e&&e.message||e);render()})}
 if(me){loadCrew();if(!window.__skipPin&&!lsGet('snow.tok.'+me,'')){askPin()}else{ui.mode='crew';render();sync();prefetch(crew.route)}}else if(mgr.token&&mgr.me){if(mgr.me.role!=='owner')mgr.zone=mgr.me.zone;ui.mode='mgr';ui.tab='live';mgrFromCache();render();loadMgr().catch(function(){})}else render();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 refreshBoot();
