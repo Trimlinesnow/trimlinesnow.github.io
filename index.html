@@ -1376,22 +1376,24 @@ function mgrCall(fn){var a=[].slice.call(arguments,1);return api.apply(null,[fn,
 /** Manager taps during an event: change the screen now, save to Google in the background,
     and put it back (with the reason) if Google says no. */
 function opt(mut,run,ok){
-  var snap=mgr.d?JSON.stringify(mgr.d):null;mgr.pending=(mgr.pending||0)+1;mgr.pendingAt=Date.now();
+  var snap=mgr.d?JSON.stringify(mgr.d):null,g=mgr.gen||0;mgr.pending=(mgr.pending||0)+1;mgr.pendingAt=Date.now();
   try{if(mgr.d)mut(mgr.d)}catch(e){}
   var za=zv();if(za&&mgr.all&&mgr.all[za]&&mgr.all[za]!==mgr.d){try{mut(mgr.all[za])}catch(e){}}   // owner's all-zones screen changes at once too
   render();if(ok)toast(ok);
-  return run().then(function(d){mgr.pending=Math.max(0,mgr.pending-1);if(d&&d.zoneInfo&&!mgr.pending){mgr.d=d;render()}if(!mgr.pending&&mgr.all)loadAll()},function(e){mgr.pending=Math.max(0,mgr.pending-1);if(snap){mgr.d=JSON.parse(snap);render()}toast('Didn’t save: '+(e&&e.message||e));if(mgr.all)loadAll()});
+  return run().then(function(d){if(g!==(mgr.gen||0))return;mgr.pending=Math.max(0,mgr.pending-1);if(d&&d.zoneInfo&&!mgr.pending){mgr.d=d;render()}if(!mgr.pending&&mgr.all)loadAll()},function(e){if(g!==(mgr.gen||0)){toast('Didn’t save: '+(e&&e.message||e));return}mgr.pending=Math.max(0,mgr.pending-1);if(snap){mgr.d=JSON.parse(snap);render()}toast('Didn’t save: '+(e&&e.message||e));if(mgr.all)loadAll()});
 }
 function zinfo(d){return (d.zoneInfo||[]).filter(function(z){return z.name===d.zone})[0]||{}}
 function mgrKey(){return 'snow.mgrd.'+(zv()||'all')}
 function mgrFromCache(){if(mgr.d)return;var c=lsGet(mgrKey(),null);if(c&&c.d){mgr.d=c.d;mgr.loaded=c.t;mgr.stale=true}}
-function loadMgr(){if(mgr.pending&&Date.now()-(mgr.pendingAt||0)>45000)mgr.pending=0;return mgrCall('mgrData',zv()).then(function(d){if(mgr.pending)return d;mgr.d=d;mgr.err='';mgr.stale=false;mgr.loaded=Date.now();try{var j=JSON.stringify({t:mgr.loaded,d:d});if(j.length<1500000)localStorage.setItem(mgrKey(),j)}catch(e){}render();if(isDesk()&&!mgr.zone&&ui.tab==='live')loadAll();return d},function(e){mgr.err=String(e&&e.message||e);if(!mgr.d)render();throw e})}
+function loadMgr(){if(mgr.pending&&Date.now()-(mgr.pendingAt||0)>45000)mgr.pending=0;var g=mgr.gen||0,key=mgrKey();return mgrCall('mgrData',zv()).then(function(d){try{var j=JSON.stringify({t:Date.now(),d:d});if(j.length<1500000)localStorage.setItem(key,j)}catch(e){}
+  if(g!==(mgr.gen||0)||mgr.pending)return d;   // Dec 19: an answer for the zone you just left must not flip the screen back
+  mgr.d=d;mgr.err='';mgr.stale=false;mgr.loaded=Date.now();render();if(isDesk()&&!mgr.zone&&ui.tab==='live')loadAll();return d},function(e){if(g!==(mgr.gen||0))throw e;mgr.err=String(e&&e.message||e);if(!mgr.d)render();throw e})}
 function msiteById(id){return mgr.d?siteById(id,mgr.d.sites):null}
 function loginHTML(){
   var who=ui.mgrWho&&ui.mgrWho!=='@owner'?ui.mgrWho:'Owner';
   return '<div class="pinbox"><div class="brand">'+icon()+'<h1 style="font-size:22px;text-transform:uppercase;font-weight:800">'+esc(who)+'</h1></div>'+(ui.firstPin?'<p>Pick a PIN of 4 to 8 digits. You will use it to get into the owner screens.</p>':'<p>Enter your PIN.</p>')+'<input class="inp" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN"><button class="btn primary big" data-act="login">'+(ui.firstPin?'Set PIN':'Sign in')+'</button><button class="linkbtn" data-act="to-crew">‹ Back</button></div>';
 }
-function setZone(z){if(mgr.dirty){toast('Save or discard your site changes first.');return}mgr.zone=z;lsSet('snow.zone',z);mgr.editing=null;mgr.crewEdit=null;mgr.log=null;mgr.d=null;ui.liveOpen=null;mgrFromCache();render();loadMgr().catch(function(){});if(ui.tab==='log')loadLog()}
+function setZone(z){if(mgr.dirty){toast('Save or discard your site changes first.');return}if((z||'')===(mgr.zone||'')&&mgr.d)return;mgr.gen=(mgr.gen||0)+1;mgr.pending=0;mgr.zone=z;lsSet('snow.zone',z);mgr.editing=null;mgr.crewEdit=null;mgr.log=null;mgr.d=null;ui.liveOpen=null;mgrFromCache();if(z&&mgr.all&&mgr.all[z]&&(!mgr.d||(mgr.allAt||0)>(mgr.loaded||0))){mgr.d=mgr.all[z];mgr.stale=true}render();loadMgr().catch(function(){});if(ui.tab==='log')loadLog()}
 function mgrHTML(){
   var d=mgr.d;
   var who=mgr.me?esc(mgr.me.name)+(isOwner()&&mgr.me.name!=='Owner'?' · owner':''):'Manager';
@@ -1523,7 +1525,8 @@ function stormHTML(d){
   if(d.storms&&d.storms.filter(function(s){return s.end}).length)h+='<div class="sec"><h3>Recent snow events</h3>'+d.storms.filter(function(s){return s.end}).map(function(s){return '<div class="sumrow"><span><b>'+esc(s.name)+'</b><br><span class="note">'+new Date(s.start).toLocaleDateString([], {month:'short',day:'numeric'})+' '+clock(s.start)+' – '+clock(s.end)+' · '+s.people+' people · '+s.hours+' h · '+s.sites+' visits</span></span>'+(s.printouts?'<a class="btn sm" href="'+esc(s.printouts)+'" target="_blank" rel="noopener">Printouts</a>':'')+'</div>'}).join('')+'</div>';
   return h;
 }
-function loadLog(){return mgrCall('mgrLog',mgr.lg.scope,zv()).then(function(r){mgr.log=r;if(ui.tab==='log')render()},function(e){toast('Could not load the log: '+e.message)})}
+window.__shownZone=function(){return mgr.d?(mgr.d.zone||''):null};   // for the test kit
+function loadLog(){var g=mgr.gen||0;return mgrCall('mgrLog',mgr.lg.scope,zv()).then(function(r){if(g!==(mgr.gen||0))return;mgr.log=r;if(ui.tab==='log')render()},function(e){toast('Could not load the log: '+e.message)})}
 var LGT={note:'Note',todo:'To do',call:'Call',conditions:'Weather',clock:'Clock',work:'Work',route:'Route',storm:'Event',fix:'Fix'};
 function printLog(){
   var L=mgr.log,g=mgr.lg,d=mgr.d;if(!L||!L.entries.length){toast('Nothing to print yet.');return}
