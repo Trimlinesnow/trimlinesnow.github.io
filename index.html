@@ -876,11 +876,13 @@ button,[data-act]{transition:transform .08s ease-out,filter .08s ease-out}
 .vanp.more{border-style:dashed}
 .vanmore{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .vanp small{opacity:.7;font-weight:600}
+
+.checks .exbox{grid-column:1/-1;font-weight:700}
 </style></head><body>
 <div id="app" class="app"><div class="placeholder">Loading…</div></div>
 <script>(function(){
 var RREV='2026-12-08d';   // bump to make every phone reload its route lists
-var WANT_VER='2026-12-19.3'; // must match APP_VERSION in Code.gs
+var WANT_VER='2026-12-19.4'; // must match APP_VERSION in Code.gs
 'use strict';
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
@@ -914,6 +916,10 @@ function tick(ms){var s=Math.max(0,Math.floor(ms/1000));var h=Math.floor(s/3600)
 var app=document.getElementById('app');
 var KIND={s:'Wood stake',f:'Fiberglass stake',h:'Hazard area',p:'Snow pile area',n:'Do not plow area'};
 var SVC=['Plowed lot','Shoveled walks','Salted lot','Salted walks'];
+/* Dec 19 (owner): extra walkway boxes that the salt truck does at certain sites on certain days. Ticking one records
+   "Shoveled walks, Salted walks" on the stop, so Billing counts the walkway. */
+var EXTRA_BOX=[{site:/vaccinex/i,days:[0,6],route:/salt/i,label:'Rear employee entrance walk (shovel & calcium)'}];
+function extraBox(s){var d=new Date().getDay(),r=eff()||'';if(/walk/i.test(r))return '';for(var i=0;i<EXTRA_BOX.length;i++){var e=EXTRA_BOX[i];if(e.site.test(s&&s.name||'')&&e.days.indexOf(d)>=0&&e.route.test(r))return e.label}return ''}
 /* what each kind of equipment does: the services it can tick, and which are ticked to start */
 var EQUIP=[
   {k:'Loader',does:['Plowed lot'],on:['Plowed lot']},
@@ -1320,7 +1326,8 @@ function crewSiteHTML(s){
     if(eq&&eq.k==='Pickup – plow + salter'&&/salt/i.test(eff()))on=['Salted lot'];
     if(/plow/i.test(eff())&&!/salt|walk/i.test(eff()))on=[];   // plow routes: nothing ticked, they tick what they did (owner, Dec 8)
     var wd=ui.wd&&ui.wd.id===ov.id?ui.wd:null;if(wd&&wd.svc)on=wd.svc;
-    h+='<div class="checks">'+does.map(function(x){var k=SVC.indexOf(x);return '<label><input type="checkbox" data-svc value="'+x+'" id="svc'+k+'"'+(on.indexOf(x)>=0?' checked':'')+'>'+x+'</label>'}).join('')+'</div>';
+    var ex=extraBox(s),exv='Shoveled walks, Salted walks';
+    h+='<div class="checks">'+does.map(function(x){var k=SVC.indexOf(x);return '<label><input type="checkbox" data-svc value="'+x+'" id="svc'+k+'"'+(on.indexOf(x)>=0?' checked':'')+'>'+x+'</label>'}).join('')+(ex?'<label class="exbox"><input type="checkbox" data-svc value="'+exv+'" id="svcx"'+(on.indexOf(exv)>=0?' checked':'')+'>'+esc(ex)+'</label>':'')+'</div>';
     // walkway crews: bags of calcium on every stop, starts blank and must be filled in, 0 is fine; half bags allowed (owner, Dec 11 / Dec 16)
     if(/walk/i.test(eff())){var bg=wd?wd.bags:null;h+='<div class="bags'+(ui.bagNeed?' need':'')+'"><span class="fieldlbl" style="margin:0">Bags of calcium used</span><div class="bagrow"><button class="btn bagb" data-act="bags" data-v="-0.5" aria-label="Less">−</button><b id="v-bags">'+(bg==null?'?':bagTxt(bg))+'</b><button class="btn bagb" data-act="bags" data-v="0.5" aria-label="More">+</button><button class="btn sm ghost" data-act="bags0">None (0)</button></div></div>'}
     h+='<label class="fieldlbl">Note (optional)<input class="inp" id="v-note" placeholder="e.g. car parked in the lot, broken curb" value="'+esc(wd&&wd.note||'')+'"></label>';
