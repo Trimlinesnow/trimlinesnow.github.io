@@ -887,7 +887,10 @@ var WANT_VER='2026-12-19.4'; // must match APP_VERSION in Code.gs
 /* ---------- server bridge ---------- */
 function api(fn){var args=[].slice.call(arguments,1);return new Promise(function(res,rej){
   if(window.SNOW_API){
-    fetch(window.SNOW_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),redirect:'follow'})
+    /* Dec 19: a request frozen while the screen was off must not block every later send. Give up after 90 s so it retries. */
+    var ac=window.AbortController?new AbortController():null,tmo=ac?setTimeout(function(){ac.abort()},90000):0;
+    fetch(window.SNOW_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),redirect:'follow',signal:ac?ac.signal:undefined})
+      .then(function(r){clearTimeout(tmo);return r},function(e){clearTimeout(tmo);throw new Error(e&&e.name==='AbortError'?'Network connection timed out.':(e&&e.message)||'Network failed')})
       .then(function(r){if(!r.ok)throw new Error('The server answered '+r.status+'.');return r.text().then(function(t){try{return JSON.parse(t)}catch(x){throw new Error(/doPost/.test(t)?'The script deployment is missing doPost. Deploy a New version of the latest Code.gs.':/sign ?in|accounts\.google/i.test(t)?'The script asks for a Google sign-in. Set Who has access to Anyone in Deploy → Manage deployments.':'The script did not answer properly: '+t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,160))}})},function(e){throw new Error('NetworkError: '+(e&&e.message||'failed'))})
       .then(function(j){if(j&&j.ok)res(j.result);else rej(new Error(j&&j.error||'Server error'))},function(e){rej(e)});
     return}
@@ -933,6 +936,17 @@ var data={crew:[],crewZones:[],managers:[],zones:[],ver:-1};
 var me=lsGet('snow.me',null);
 // opening the app: anyone not on a route starts at the sign-in menu (PIN again); mid-route goes straight back (owner, Dec 10)
 if(me&&!lsGet('snow.shift.'+me,null)&&!(lsGet('snow.queue.'+me,[])||[]).length){lsDel('snow.tok.'+me);lsDel('snow.me');me=null}
+/* Dec 19 (owner): a tablet nobody has touched for 12 hours goes back to the sign-in list, even if the crew it shows is
+   on the clock somewhere else. Nothing is clocked out; taps not sent yet keep it signed in until they go. */
+var IDLE_MS=12*36e5;
+function idleOut(){if(!me)return false;var lu=+lsGet('snow.lastUse',0)||0;if(!lu){lsSet('snow.lastUse',Date.now());return false}
+  if(Date.now()-lu<IDLE_MS||(lsGet('snow.queue.'+me,[])||[]).length)return false;
+  lsDel('snow.shift.'+me);lsDel('snow.tok.'+me);lsDel('snow.me');me=null;lsSet('snow.lastUse',Date.now());return true}
+idleOut();
+document.addEventListener('pointerdown',function(){lsSet('snow.lastUse',Date.now())},true);
+function idleCheck(){if(idleOut()){crew.shift=null;ui.mode='pick';ui.sel=null;render();try{refreshBoot()}catch(e){}}}
+window.__idleCheck=idleCheck;   // for the test kit
+setInterval(idleCheck,5*6e4);
 var crew={backup:false,people:[],vanWith:[],covering:'',shop:false,team:null,plow:null,equip:'',helping:'',routes:{},types:[],active:'',pick:'',route:[],ver:-1,shift:null,queue:[],last:0,offline:false};
 var mgr={me:lsGet('snow.mgrme',null),zone:lsGet('snow.zone',''),zoneEdit:null,mgrs:null,mgrEdit:null,tempMode:null,typeEdit:null,hrsOpen:false,log:null,lg:{scope:'storm',auto:lsGet('snow.lgauto',true),kind:'call',to:'',who:[],dir:'out',res:'',quick:'',when:'now',todo:false,filter:lsGet('snow.lgf','mgr'),q:'',edit:'',del:''},token:lsGet('snow.mgr',null),d:null,dirty:false,editing:null,importing:null,crewEdit:null};
 var imgs={},imgWait={};
@@ -988,15 +1002,16 @@ function myTypes(){var r=crew.routes||{};var t=(crew.types||[]).filter(function(
 function eff(){var r=crew.routes||{};if(crew.pick&&r[crew.pick]&&r[crew.pick].length)return crew.pick;if(crew.active&&r[crew.active]&&r[crew.active].length)return crew.active;return myTypes()[0]||''}
 function applyRoute(){crew.route=(crew.routes||{})[eff()]||[]}
 function push(op){op.opId=uid();op.t=op.t||Date.now();op.sk=skew();crew.queue.push(op);saveCrew();sync()}
-var syncing=false,syncAgain=false;
+var syncing=false,syncAgain=false,syncT0=0;
+window.__syncStuck=function(ago){syncing=true;syncT0=Date.now()-ago};   // for the test kit
 /** Keeps what the crew typed on the work card when the screen redraws. */
 function bagTxt(n){return (n%1?(n>=1?Math.floor(n)+'½':'½'):String(n))}
 function workDraft(){var ov=openVisit();if(!ov)return;var keep=ui.wd&&ui.wd.id===ov.id?ui.wd.bags:null;ui.wd={bags:keep,id:ov.id,svc:[].slice.call(app.querySelectorAll('[data-svc]:checked')).map(function(x){return x.value}),sn:(document.getElementById('v-saltn')||{}).value||'',su:(document.getElementById('v-saltu')||{}).value||'',note:(document.getElementById('v-note')||{}).value||''}}
 function skew(){var s=+lsGet('snow.skew',0)||0;return Math.abs(s)<5000?0:s}
 function sync(){
   if(!me)return;
-  if(syncing){syncAgain=true;return}
-  syncing=true;var sent=crew.queue.slice(),t0=Date.now();
+  if(syncing&&Date.now()-syncT0<100000){syncAgain=true;return}   // a send stuck longer than that (screen was off) is dropped and retried (Dec 19)
+  syncing=true;syncT0=Date.now();var sent=crew.queue.slice(),t0=Date.now();
   // phone clocks can be minutes off: send each tap's time corrected by how far this phone was off when it was tapped
   var out=sent.map(function(o){var x={};for(var k in o)if(k!=='sk')x[k]=o[k];if(x.t)x.t=Math.round(x.t+(+o.sk||0));return x});
   api('crewSync',me,out,crew.ver,crew.shift&&!sent.length?crew.shift.id:'',lsGet('snow.tok.'+me,'')).then(function(r){syncDone(r,t0)},syncFail);
@@ -1983,6 +1998,7 @@ setInterval(mgrLive,20000+Math.floor(Math.random()*4000));   // who's on the clo
 document.addEventListener('visibilitychange',mgrLive);window.addEventListener('focus',mgrLive);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ui.mode==='crew')sync()});
 window.addEventListener('online',function(){if(ui.mode==='crew')sync()});
+window.addEventListener('pageshow',function(){if(ui.mode==='crew')sync()});window.addEventListener('focus',function(){if(ui.mode==='crew')sync()});
 
 /* ---------- photos for the manager editor ---------- */
 function compress(file){
